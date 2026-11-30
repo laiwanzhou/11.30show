@@ -43,7 +43,7 @@ onBeforeUnmount(() => {
     @touchend="touchY - $event.changedTouches[0].clientY > 32 && enter()">
     <div class="veil"></div>
     <div class="flight"><SensorObject /></div>
-    <div class="caption"><p>自供能人机接口</p><button @click="enter">向下探索 ↓</button></div>
+    <div class="caption"><button aria-label="进入主页" @click="enter">自供能人机接口</button></div>
   </div>
 </template>
 <script>
@@ -57,6 +57,6 @@ export default { components: { SensorObject } }
 .leaving .flight { transform: translate(-50%, -50%) translate(var(--dx),var(--dy)) scale(var(--scale)); }
 .leaving .veil,.leaving .caption { opacity: 0; }
 .caption { position: absolute; bottom: 9%; width: 100%; text-align: center; transition: opacity .25s; }
-.caption p { font-size: clamp(1.2rem,3vw,2rem); letter-spacing: .12em; }
-button { margin-top: 1rem; color: #9de8ff; }
+.caption button { font-size: clamp(1.2rem,3vw,2rem); letter-spacing: .12em; }
+
 </style>

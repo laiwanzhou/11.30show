@@ -13,6 +13,15 @@ export function useWheelPages(enabled) {
 
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1)
     if (!delta) return
+    const header = document.querySelector('.hdr').offsetHeight
+    const pages = [...document.querySelectorAll('main > section, [data-page-start], #about')]
+    const bounds = pages.map(page => page.getBoundingClientRect().top - header)
+    const next = bounds.find(offset => offset > 4)
+    const previous = bounds.filter(offset => offset < -4).at(-1)
+    const available = innerHeight - header
+    // 小窗口或放大字体时，先让超出视口的内容可连续阅读。
+    if (performance.now() > lockedUntil && ((delta > 0 && next > available + 8) ||
+        (delta < 0 && previous < -available - 8))) return
     event.preventDefault()
     const now = performance.now()
     if (now - lastEvent > 150) {
@@ -25,10 +34,9 @@ export function useWheelPages(enabled) {
     accumulated += delta
     if (Math.abs(accumulated) < 80) return
 
-    const header = document.querySelector('.hdr').offsetHeight
     const bottom = Math.max(0, document.documentElement.scrollHeight - innerHeight)
     const stops = [0, bottom]
-    for (const section of document.querySelectorAll('main > section, #about')) {
+    for (const section of pages) {
       const start = Math.max(0, section.getBoundingClientRect().top + scrollY - header)
       stops.push(Math.min(start, bottom))
     }

@@ -147,25 +147,6 @@ onBeforeUnmount(() => {
       </figure>
     </div>
 
-    <!-- 底部：滚动 + 一条实测信号 -->
-    <div class="cover__foot">
-      <a class="cover__scroll" href="#platforms" @click.prevent="emit('navigate', 'platforms')">
-        <svg viewBox="0 0 16 34" aria-hidden="true">
-          <line x1="8" y1="0" x2="8" y2="26" />
-          <path d="M3 21l5 6 5-6" />
-        </svg>
-        <span>向下浏览</span>
-      </a>
-
-      <div class="cover__signal">
-        <span class="cover__signal-label">击键位移电流 / 单次</span>
-        <svg class="cover__wave" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" y1="36" x2="200" y2="36" />
-          <path d="M0 36 L14 36 L20 35 L26 10 L32 31 L38 36 L46 36 L52 35 L58 24 L64 35 L70 36 L200 36" />
-        </svg>
-      </div>
-    </div>
-
     <Teleport to="body">
       <div
         v-if="showVideo"
@@ -448,88 +429,6 @@ onBeforeUnmount(() => {
 }
 
 /* 底栏 */
-.cover__foot {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2rem;
-  width: 100%;
-  max-width: var(--measure);
-  margin-inline: auto;
-  padding: 0 var(--gutter) 2rem;
-}
-
-.cover__scroll {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.2em;
-  color: var(--steel-dim);
-  transition: color 250ms var(--ease);
-}
-
-.cover__scroll:hover {
-  color: var(--bone);
-}
-
-.cover__scroll svg {
-  width: 14px;
-  height: 30px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  animation: drift 2.8s var(--ease) infinite;
-}
-
-@keyframes drift {
-  0%,
-  100% {
-    transform: translateY(-3px);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translateY(4px);
-    opacity: 1;
-  }
-}
-
-.cover__signal {
-  text-align: right;
-}
-
-.cover__signal-label {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  color: var(--steel-dim);
-  margin-bottom: 0.45rem;
-}
-
-.cover__wave {
-  width: 200px;
-  height: 40px;
-  overflow: visible;
-}
-
-.cover__wave line {
-  stroke: var(--line-strong);
-  stroke-width: 1;
-}
-
-.cover__wave path {
-  fill: none;
-  stroke: var(--energy);
-  stroke-width: 1.3;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-/* 弹窗 */
 .lightbox {
   position: fixed;
   inset: 0;
@@ -609,9 +508,7 @@ onBeforeUnmount(() => {
     order: 1;
   }
 
-  .cover__foot {
-    padding-bottom: 1.5rem;
-  }
+
 }
 
 @media (max-width: 640px) {

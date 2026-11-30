@@ -171,7 +171,7 @@ function open(item, i) {
 .ev__strip {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(180px, 1fr);
+  grid-auto-columns: minmax(180px, min(31%, 34svh));
   gap: 1rem;
   overflow-x: auto;
   padding-bottom: 0.5rem;
@@ -388,3 +388,4 @@ function open(item, i) {
   }
 }
 </style>
+

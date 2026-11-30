@@ -28,7 +28,7 @@ useReveal(rootRef)
 
 <template>
   <section ref="rootRef" :id="product.id" class="prod" :class="{ 'is-flip': flip }">
-    <div class="shell">
+    <div class="shell prod__page">
       <!-- 分区标记：编号真的代表顺序，所以保留 -->
       <header class="prod__head" data-reveal>
         <span class="prod__index tabular">{{ product.index }}</span>
@@ -85,10 +85,10 @@ useReveal(rootRef)
         </div>
       </div>
 
-      <!-- 成果 -->
-      <div class="prod__evidence">
+    </div>
+    <div class="shell prod__page prod__evidence" data-page-start>
+        <h3>{{ product.name }} · 研究成果</h3>
         <EvidenceTabs :product="product" @preview="emit('preview', $event)" />
-      </div>
     </div>
   </section>
 </template>
@@ -96,7 +96,7 @@ useReveal(rootRef)
 <style scoped>
 .prod {
   position: relative;
-  padding-block: clamp(4rem, 9vw, 7.5rem);
+
   border-top: 1px solid var(--line);
 }
 
@@ -312,10 +312,16 @@ useReveal(rootRef)
   color: var(--bone);
 }
 
-/* 成果区 */
+.prod__page {
+  padding-block: clamp(1.5rem, 4vh, 3rem);
+}
+.prod__evidence h3 { margin-bottom: 1.5rem; font-size: var(--step-2); }
+@media (min-width: 901px) {
+  .prod__page { min-height: calc(100svh - var(--header-h)); display: flex; flex-direction: column; justify-content: center; }
+}
+
 .prod__evidence {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-  padding-top: clamp(1.5rem, 3vw, 2rem);
+
   border-top: 1px solid var(--line);
 }
 
