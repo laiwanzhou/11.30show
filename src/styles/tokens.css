@@ -1,0 +1,46 @@
+/* ---------------------------------------------------------------- 设计变量
+   配色取自课题组的材料与仪器语汇：
+   深色基底是柔性基底与暗室，骨白是 PTFE 薄膜，
+   琥珀色只用于「能量 / 电荷」，青色只用于「信号 / 数据」。
+   两个强调色的分工是语义，不是装饰。
+   ---------------------------------------------------------------- */
+
+:root {
+  color-scheme: dark;
+
+  --ink-900: #06090c;
+  --ink-800: #0a1014;
+  --ink-700: #0e161c;
+  --ink-600: #131e26;
+
+  --line: rgba(148, 172, 190, 0.14);
+  --line-strong: rgba(148, 172, 190, 0.3);
+
+  --bone: #e6e2d8;
+  --steel: #93a5b2;
+  --steel-dim: #7b8c96;
+
+  --energy: #f2a03d;
+  --signal: #5fc9d9;
+
+  --font-display: "Bahnschrift", "DIN Alternate", "Helvetica Neue", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-text: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", sans-serif;
+  --font-mono: "Cascadia Mono", "JetBrains Mono", "SFMono-Regular", Consolas,
+    "Liberation Mono", monospace;
+
+  --gutter: clamp(1.25rem, 5vw, 5rem);
+  --measure: 1240px;
+  --header-h: 4.25rem;
+
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: clamp(1.35rem, 2.2vw, 1.75rem);
+  --step-3: clamp(1.75rem, 3.4vw, 2.6rem);
+  --step-4: clamp(2.4rem, 5.4vw, 4.2rem);
+  --step-5: clamp(2.9rem, 8vw, 6.2rem);
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
