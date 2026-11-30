@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
 
         <div class="cover__actions">
           <button class="cover__cta" type="button" @click="emit('navigate', 'platforms')">
-            探索四条产品线
+            四条产品线
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 12h13M13 6l6 6-6 6" />
             </svg>

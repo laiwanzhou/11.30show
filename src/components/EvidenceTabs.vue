@@ -57,7 +57,6 @@ function open(item, i) {
         </button>
       </div>
 
-      <p class="ev__hint">点击查看完整页面</p>
     </div>
 
     <!-- 论文：横向缩略序列，按年份倒序 -->
@@ -160,12 +159,6 @@ function open(item, i) {
   opacity: 0.6;
 }
 
-.ev__hint {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
-  color: var(--steel-dim);
-}
 
 /* 论文横向条 */
 .ev__strip {
@@ -370,9 +363,6 @@ function open(item, i) {
 }
 
 @media (max-width: 640px) {
-  .ev__hint {
-    display: none;
-  }
 
   .ev__strip {
     grid-auto-columns: 62%;
