@@ -6,7 +6,6 @@
  * 它不是背景，是这一屏的主图，因此给它边框、角标和播放控件。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import ChargeField from './ChargeField.vue'
 import { site } from '../data/projects'
 
 const emit = defineEmits(['navigate'])
@@ -65,8 +64,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section id="cover" class="cover">
-    <div class="grid-field" aria-hidden="true" />
-    <ChargeField />
+
 
     <div class="cover__inner">
       <!-- 左：主张 -->
@@ -87,8 +85,8 @@ onBeforeUnmount(() => {
         <p class="cover__lede">{{ site.statement }}</p>
 
         <div class="cover__actions">
-          <button class="cover__cta" type="button" @click="emit('navigate', 'keyboard')">
-            看四条产品线
+          <button class="cover__cta" type="button" @click="emit('navigate', 'platforms')">
+            探索四条产品线
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 12h13M13 6l6 6-6 6" />
             </svg>
@@ -151,7 +149,7 @@ onBeforeUnmount(() => {
 
     <!-- 底部：滚动 + 一条实测信号 -->
     <div class="cover__foot">
-      <a class="cover__scroll" href="#keyboard" @click.prevent="emit('navigate', 'keyboard')">
+      <a class="cover__scroll" href="#platforms" @click.prevent="emit('navigate', 'platforms')">
         <svg viewBox="0 0 16 34" aria-hidden="true">
           <line x1="8" y1="0" x2="8" y2="26" />
           <path d="M3 21l5 6 5-6" />
@@ -622,5 +620,18 @@ onBeforeUnmount(() => {
   .cover__frame {
     aspect-ratio: 4 / 3;
   }
+}
+.cover {
+  background: linear-gradient(115deg, #071815, #133029 66%, #294238);
+}
+.cover__line.is-quiet { color: #f9c165; opacity: 1; margin-left: 0; }
+.cover__inner { max-width: 1560px; }
+.cover__kicker, .cover__lede { color: #d6e2da; }
+.cover__cta { border-radius: 2rem; }
+.cover__corner, .cover__signal { display: none; }
+@media (min-width: 981px) {
+  .cover__inner { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 3vw; padding-right: 0; }
+  .cover__frame { border: 0; aspect-ratio: 1.55; }
+  .cover__caption { padding-right: var(--gutter); }
 }
 </style>

@@ -20,7 +20,7 @@ useReveal(rootRef)
 </script>
 
 <template>
-  <section ref="rootRef" class="toc" aria-label="目录">
+  <section id="platforms" ref="rootRef" class="toc" aria-label="目录">
     <div class="shell">
       <div class="toc__grid">
         <p class="toc__aside" data-reveal>
@@ -36,7 +36,7 @@ useReveal(rootRef)
               :href="`#${p.id}`"
               @click.prevent="emit('navigate', p.id)"
             >
-              <span class="toc__num tabular">{{ p.index }}</span>
+              <img class="toc__image" :src="p.cover" alt="" loading="lazy" />
               <span class="toc__main">
                 <span class="toc__name">{{ p.name }}</span>
                 <span class="toc__latin">{{ p.latin }}</span>
@@ -57,137 +57,21 @@ useReveal(rootRef)
 
 <style scoped>
 .toc {
-  position: relative;
-  padding-block: clamp(3rem, 7vw, 5.5rem);
-  border-top: 1px solid var(--line);
-  background: linear-gradient(to bottom, var(--ink-800), var(--ink-900));
+  padding-block: clamp(4rem, 8vw, 8rem);
+  background: #f4f2ed;
+  color: #172321;
 }
-
-.toc__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
-  gap: clamp(1.5rem, 4vw, 4rem);
-}
-
-.toc__aside {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding-top: 1.1rem;
-}
-
-.toc__aside-cn {
-  font-size: 0.875rem;
-  color: var(--bone);
-}
-
-.toc__aside-en {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--steel-dim);
-}
-
-.toc__item {
-  min-width: 0;
-}
-
-.toc__list {
-  border-top: 1px solid var(--line-strong);
-}
-
-.toc__link {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto 1.5rem;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.15rem 0.25rem;
-  border-bottom: 1px solid var(--line);
-  transition: background-color 240ms var(--ease), padding-left 240ms var(--ease);
-}
-
-.toc__link:hover {
-  background: rgba(255, 255, 255, 0.025);
-  padding-left: 0.75rem;
-}
-
-.toc__num {
-  font-size: 0.75rem;
-  color: var(--steel-dim);
-  transition: color 240ms var(--ease);
-}
-
-.toc__link.is-active .toc__num,
-.toc__link:hover .toc__num {
-  color: var(--energy);
-}
-
-.toc__main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.toc__name {
-  font-family: var(--font-display);
-  font-size: clamp(1.05rem, 2vw, 1.35rem);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-.toc__latin {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--steel-dim);
-}
-
-.toc__meta {
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  color: var(--steel-dim);
-  white-space: nowrap;
-}
-
-.toc__arrow svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--steel-dim);
-  stroke-width: 1.5;
-  transition: transform 240ms var(--ease), stroke 240ms var(--ease);
-}
-
-.toc__link:hover .toc__arrow svg {
-  transform: translateX(4px);
-  stroke: var(--energy);
-}
-
-@media (max-width: 900px) {
-  .toc__grid {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-
-  .toc__aside {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding-top: 0;
-  }
-}
-
-@media (max-width: 600px) {
-  .toc__link {
-    grid-template-columns: 2rem minmax(0, 1fr) 1.25rem;
-    gap: 0.75rem;
-  }
-
-  .toc__meta {
-    display: none;
-  }
-}
+.toc__aside { margin-bottom: 2.25rem; }
+.toc__aside-cn { display: block; font-size: var(--step-4); font-weight: 700; letter-spacing: -.04em; }
+.toc__aside-en, .toc__latin, .toc__meta { color: #52615b; font-size: .8rem; }
+.toc__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1rem, 2vw, 2rem); }
+.toc__link { position: relative; display: grid; gap: .8rem; height: 100%; align-content: start; border-top: 2px solid #28443c; padding-top: .8rem; }
+.toc__image { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #10171a; }
+.toc__main { display: grid; gap: .4rem; }
+.toc__name { font-weight: 700; font-size: clamp(1.05rem, 1.6vw, 1.5rem); }
+.toc__arrow { align-self: end; justify-self: end; }
+.toc__arrow svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.toc__link:hover .toc__name { text-decoration: underline; text-underline-offset: .25em; }
+@media (max-width: 900px) { .toc__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .toc__list { grid-template-columns: 1fr; } }
 </style>
