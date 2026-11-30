@@ -321,5 +321,6 @@ export const site = {
 export const navItems = [
   { id: 'cover', label: '封面' },
   ...products.map((p) => ({ id: p.id, label: p.name, index: p.index })),
+  { id: 'locations', label: '地图' },
   { id: 'about', label: '关于' }
 ]

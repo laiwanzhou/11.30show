@@ -13,13 +13,8 @@ const emit = defineEmits(['navigate'])
 const videoRef = ref(null)
 const muted = ref(true)
 const playing = ref(false)
-const ready = ref(false)
-const showVideo = ref(false)
 
-function onVideoReady() {
-  ready.value = true
-  if (videoRef.value) playing.value = !videoRef.value.paused
-}
+const showVideo = ref(false)
 
 function toggleSound() {
   const v = videoRef.value
@@ -51,7 +46,9 @@ function onKeydown(e) {
 onMounted(() => {
   const v = videoRef.value
   if (v) {
-    v.addEventListener('play', () => (playing.value = true))
+    v.muted = true
+    v.play().catch(() => { playing.value = false })
+    v.addEventListener('playing', () => (playing.value = true))
     v.addEventListener('pause', () => (playing.value = false))
   }
   window.addEventListener('keydown', onKeydown)
@@ -100,10 +97,11 @@ onBeforeUnmount(() => {
       <!-- 右：张老师的影像作为主图 -->
       <figure class="cover__figure">
         <div class="cover__frame">
+          <img class="cover__poster" :src="site.video.poster" alt="" />
           <video
             ref="videoRef"
             class="cover__video"
-            :class="{ 'is-ready': ready }"
+            :class="{ 'is-ready': playing }"
             :poster="site.video.poster"
             muted
             :muted="muted"
@@ -131,12 +129,12 @@ onBeforeUnmount(() => {
           </div>
 
           <button
-            v-if="!playing && ready"
+            v-if="!playing"
             class="cover__resume"
             type="button"
             @click="playWithSound"
           >
-            继续播放
+            播放专访
           </button>
         </div>
 
@@ -331,7 +329,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
+.cover__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover__video {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -622,9 +622,9 @@ onBeforeUnmount(() => {
   }
 }
 .cover {
-  background: linear-gradient(115deg, #071815, #133029 66%, #294238);
+  background: linear-gradient(115deg, #050c20, #102144 66%, #13355a);
 }
-.cover__line.is-quiet { color: #f9c165; opacity: 1; margin-left: 0; }
+.cover__line.is-quiet { color: #71ddff; opacity: 1; margin-left: 0; }
 .cover__inner { max-width: 1560px; }
 .cover__kicker, .cover__lede { color: #d6e2da; }
 .cover__cta { border-radius: 2rem; }

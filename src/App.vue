@@ -1,5 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import LocationMap from './components/LocationMap.vue'
+import { useWheelPages } from './composables/useWheelPages'
 import IntroReveal from './components/IntroReveal.vue'
 import SiteHeader from './components/SiteHeader.vue'
 import CoverSection from './components/CoverSection.vue'
@@ -10,6 +12,7 @@ import WorkLightbox from './components/WorkLightbox.vue'
 import { navItems, products } from './data/projects'
 
 const introDone = ref(false)
+useWheelPages(() => introDone.value)
 const activeId = ref('cover')
 
 const viewer = ref({
@@ -80,6 +83,7 @@ onMounted(() => {
         :flip="i % 2 === 1"
         @preview="onPreview"
       />
+      <LocationMap />
     </main>
 
     <AboutSection />

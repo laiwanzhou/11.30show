@@ -58,14 +58,14 @@ useReveal(rootRef)
 <style scoped>
 .toc {
   padding-block: clamp(4rem, 8vw, 8rem);
-  background: #f4f2ed;
+  background: #eaf2fa;
   color: #172321;
 }
 .toc__aside { margin-bottom: 2.25rem; }
 .toc__aside-cn { display: block; font-size: var(--step-4); font-weight: 700; letter-spacing: -.04em; }
 .toc__aside-en, .toc__latin, .toc__meta { color: #52615b; font-size: .8rem; }
 .toc__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(1rem, 2vw, 2rem); }
-.toc__link { position: relative; display: grid; gap: .8rem; height: 100%; align-content: start; border-top: 2px solid #28443c; padding-top: .8rem; }
+.toc__link { position: relative; display: grid; gap: .8rem; height: 100%; align-content: start; border-top: 2px solid #275584; padding-top: .8rem; }
 .toc__image { width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #10171a; }
 .toc__main { display: grid; gap: .4rem; }
 .toc__name { font-weight: 700; font-size: clamp(1.05rem, 1.6vw, 1.5rem); }
