@@ -11,7 +11,7 @@ import AboutSection from './components/AboutSection.vue'
 import WorkLightbox from './components/WorkLightbox.vue'
 import { navItems, products } from './data/projects'
 
-const introDone = ref(false)
+const introDone = ref(Boolean(window.location.hash) || matchMedia('(prefers-reduced-motion: reduce)').matches)
 useWheelPages(() => introDone.value)
 const activeId = ref('cover')
 
@@ -68,7 +68,7 @@ onMounted(() => {
 <template>
   <IntroReveal v-if="!introDone" @done="introDone = true" />
 
-  <div class="page" :class="{ 'is-ready': introDone }">
+  <div class="page" :inert="!introDone">
     <SiteHeader @navigate="navigate" />
 
     <main>
@@ -99,20 +99,3 @@ onMounted(() => {
   />
 </template>
 
-<style scoped>
-.page {
-  opacity: 0;
-}
-
-.page.is-ready {
-  opacity: 1;
-  transition: opacity 600ms var(--ease);
-}
-
-/* 开场动画被跳过时，页面直接显示 */
-@media (prefers-reduced-motion: reduce) {
-  .page {
-    opacity: 1;
-  }
-}
-</style>

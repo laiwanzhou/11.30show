@@ -6,6 +6,7 @@
  * 它不是背景，是这一屏的主图，因此给它边框、角标和播放控件。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import SensorObject from './SensorObject.vue'
 import { site } from '../data/projects'
 
 const emit = defineEmits(['navigate'])
@@ -66,6 +67,7 @@ onBeforeUnmount(() => {
     <div class="cover__inner">
       <!-- 左：主张 -->
       <div class="cover__copy">
+        <div id="object-dock" aria-hidden="true"><SensorObject /></div>
         <p class="cover__kicker">{{ site.institute }}</p>
 
         <h1 class="cover__title">
@@ -634,4 +636,7 @@ onBeforeUnmount(() => {
   .cover__frame { border: 0; aspect-ratio: 1.55; }
   .cover__caption { padding-right: var(--gutter); }
 }
+#object-dock { width: 76px; height: 64px; margin-bottom: .5rem; }
+.page[inert] #object-dock { opacity: 0; }
 </style>
+

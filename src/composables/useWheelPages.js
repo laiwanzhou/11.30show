@@ -31,11 +31,6 @@ export function useWheelPages(enabled) {
     for (const section of document.querySelectorAll('main > section, #about')) {
       const start = Math.max(0, section.getBoundingClientRect().top + scrollY - header)
       stops.push(Math.min(start, bottom))
-      // 给超出一屏的章节增加中间停靠点，确保成果区也可阅读。
-      const stride = Math.max(100, innerHeight - header - 32)
-      for (let offset = stride; offset < section.offsetHeight - header - 48; offset += stride) {
-        stops.push(Math.min(start + offset, bottom))
-      }
     }
     stops.sort((a, b) => a - b)
     const target = delta > 0 ? stops.find(y => y > scrollY + 4) : stops.reverse().find(y => y < scrollY - 4)
