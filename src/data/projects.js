@@ -322,9 +322,9 @@ export const site = {
 export const navItems = [
   { id: 'cover', label: '首页' },
   { id: 'interview', label: '课题组专访' },
-  { id: 'platforms', label: '产品系列' },
-  { id: 'timeline', label: '研发历程' },
   { id: 'locations', label: '科研布局' },
+  { id: 'timeline', label: '研发历程' },
+  { id: 'platforms', label: '产品系列' },
   { id: 'about', label: '关于我们' }
 ]
 

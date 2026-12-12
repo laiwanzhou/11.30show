@@ -77,7 +77,7 @@ onBeforeUnmount(() => {
     <div class="stage">
       <div class="atmosphere"></div>
       <EnergyField />
-      <SensorObject class="device" :paused="playing" />
+      <SensorObject class="device" />
     </div>
 
     <section id="cover" class="hero">

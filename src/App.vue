@@ -2,10 +2,10 @@
 import { onMounted, ref } from 'vue'
 import SiteHeader from './components/SiteHeader.vue'
 import CoverSection from './components/CoverSection.vue'
+import LocationMap from './components/LocationMap.vue'
+import TimelineSection from './components/TimelineSection.vue'
 import ContentsRail from './components/ContentsRail.vue'
 import ProductSection from './components/ProductSection.vue'
-import TimelineSection from './components/TimelineSection.vue'
-import LocationMap from './components/LocationMap.vue'
 import AboutSection from './components/AboutSection.vue'
 import WorkLightbox from './components/WorkLightbox.vue'
 import { products } from './data/projects'
@@ -28,6 +28,8 @@ onMounted(() => {
   <SiteHeader />
   <main>
     <CoverSection />
+    <LocationMap />
+    <TimelineSection />
     <ContentsRail />
     <ProductSection
       v-for="product in products"
@@ -35,8 +37,6 @@ onMounted(() => {
       :product="product"
       @preview="viewer = { open: true, ...$event }"
     />
-    <TimelineSection />
-    <LocationMap />
   </main>
   <AboutSection />
   <WorkLightbox

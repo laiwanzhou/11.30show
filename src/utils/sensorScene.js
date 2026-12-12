@@ -271,13 +271,12 @@ export function createSensor(host, onReady) {
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let active = false
-  let paused = false
   let frame = 0
   let time = 0
   let lastFrame = 0
   function render(now) {
     if (!active || document.hidden) return
-    if (!motion.matches && !paused) frame = requestAnimationFrame(render)
+    if (!motion.matches) frame = requestAnimationFrame(render)
     if (now && now - lastFrame < 1000 / 40) return
     if (lastFrame) time += Math.min(.1, (now - lastFrame) / 1000)
     lastFrame = now
@@ -320,10 +319,6 @@ export function createSensor(host, onReady) {
   motion.addEventListener('change', resume)
 
   return {
-    setPaused(value) {
-      paused = value
-      resume()
-    },
     dispose() {
       cancelAnimationFrame(frame)
       resize.disconnect()
