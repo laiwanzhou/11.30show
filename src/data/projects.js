@@ -229,7 +229,7 @@ export const products = [
       { k: '单元厚度', v: '0.8 mm' }
     ],
     cover: asset('products/diagram-array.png'),
-    gallery: [asset('products/frame-28.0.jpg'), asset('products/frame-24.0.jpg')],
+    gallery: [],
     papers: byIds(papers, ['sa-01', 'sa-02']),
     patents: byIds(patents, ['sa-p1'])
   },
@@ -253,7 +253,7 @@ export const products = [
       { k: '基底', v: 'PET' }
     ],
     cover: asset('products/diagram-stack.png'),
-    gallery: [asset('products/frame-28.0.jpg'), asset('products/frame-18.0.jpg')],
+    gallery: [],
     papers: byIds(papers, ['st-01', 'st-02']),
     patents: byIds(patents, ['st-p1'])
   },
@@ -277,7 +277,7 @@ export const products = [
       { k: '触发阈值', v: '可编程' }
     ],
     cover: asset('products/diagram-circuit.png'),
-    gallery: [asset('products/frame-24.0.jpg'), asset('products/frame-5.5.jpg')],
+    gallery: [],
     papers: byIds(papers, ['en-01', 'en-02']),
     patents: byIds(patents, ['en-p1'])
   }
@@ -287,6 +287,7 @@ export const products = [
 
 export const site = {
   lab: '张岩课题组',
+  labPhoto: asset('products/frame-18.0.jpg'),
   labLatin: 'Security & Self-Powered Interfaces',
   institute: '中国科学院北京纳米能源与系统研究所',
   principle: '接触，然后分离',

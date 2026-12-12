@@ -8,18 +8,35 @@ const story = ref(null)
 const interview = ref(null)
 const video = ref(null)
 const started = ref(false)
+const playing = ref(false)
 const error = ref(false)
 let frame = 0
 let videoObserver
 
-// 仅根据真实滚动位置移动同一个模型，滚轮、键盘和触摸都交给浏览器。
+function smoothStep(start, end, value) {
+  const t = Math.min(1, Math.max(0, (value - start) / (end - start)))
+  return t * t * (3 - 2 * t)
+}
+
+// 文案退场、器件移动、专访出现依次进行，停在中间也能看到完整画面。
 function positionModel() {
   frame = 0
-  const top = story.value.getBoundingClientRect().top
-  const distance = interview.value.offsetTop
-  const fraction = Math.min(1, Math.max(0, (-top / distance - .16) / .65))
-  const progress = fraction * fraction * (3 - 2 * fraction)
-  story.value.style.setProperty('--progress', progress)
+  const distance = Math.max(1, interview.value.offsetTop)
+  const travel = Math.min(distance, Math.max(0, -story.value.getBoundingClientRect().top))
+  const progress = travel / distance
+  const style = story.value.style
+  style.setProperty('--progress', smoothStep(.29, .72, progress))
+  style.setProperty('--intro-alpha', 1 - smoothStep(.14, .32, progress))
+  style.setProperty('--film-alpha', smoothStep(.68, .86, progress))
+  style.setProperty('--intro-offset', travel + 'px')
+  style.setProperty('--film-offset', travel - distance + 'px')
+  style.setProperty('--intro-visibility', progress >= .32 ? 'hidden' : 'visible')
+  style.setProperty('--film-visibility', progress <= .68 ? 'hidden' : 'visible')
+  // 反向滚动时专访会原地淡出，位置观察器无法感知这一状态。
+  if (playing.value && progress <= .68 && !document.fullscreenElement &&
+      getComputedStyle(video.value).visibility === 'hidden') {
+    video.value.pause()
+  }
 }
 
 function scheduleModel() {
@@ -56,11 +73,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="story" class="story">
+  <div ref="story" class="story" :class="{ playing }">
     <div class="stage">
       <div class="atmosphere"></div>
       <EnergyField />
-      <SensorObject class="device" />
+      <SensorObject class="device" :paused="playing" />
     </div>
 
     <section id="cover" class="hero">
@@ -74,7 +91,7 @@ onBeforeUnmount(() => {
           </svg>
         </a>
       </div>
-      <a class="model-link" href="#interview" aria-label="进入课题组专访"></a>
+      <a class="model-link" href="#interview" aria-label="进入课题组专访" tabindex="-1"></a>
     </section>
 
     <section id="interview" ref="interview" class="interview">
@@ -84,7 +101,8 @@ onBeforeUnmount(() => {
         <div class="screen">
           <video ref="video" :src="site.video.src" :poster="site.video.poster"
             :controls="started" playsinline preload="none" :tabindex="started ? 0 : -1"
-            :aria-label="site.video.caption" @play="started = true" @ended="started = false" />
+            :aria-label="site.video.caption"
+            @play="started = true" @playing="playing = true" @pause="playing = false" @ended="started = false" />
           <button v-if="!started" type="button" aria-label="播放张岩教授专访" @click="play">
             <svg viewBox="0 0 36 36" width="36" height="36" fill="currentColor" aria-hidden="true"><path d="M11 6 30 18 11 30Z"/></svg>
           </button>
@@ -128,8 +146,10 @@ onBeforeUnmount(() => {
   aspect-ratio: 1;
   left: calc(71% - 46% * var(--progress));
   top: 51%;
-  transform: translate(-50%, -50%) scale(calc(1 - .27 * var(--progress)));
+  transform: translate(-50%, -50%) scale(calc(1 - .34 * var(--progress)));
+  transition: filter var(--slow);
 }
+.playing .device { filter: brightness(.68); }
 .hero, .interview {
   min-height: 100svh;
   position: relative;
@@ -171,19 +191,39 @@ h1 span {
 h2 { font-size: var(--step-4); margin-bottom: 2rem; }
 .screen { position: relative; overflow: hidden; border-radius: .75rem; background: var(--ink-800); }
 video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
-.screen button { position: absolute; inset: 0; background: #0209142e; display: grid; place-items: center; }
-.screen button svg { box-sizing: content-box; padding: 1rem; color: white; border: 1px solid #ffffffbf; background: #03162d70; border-radius: 50%; backdrop-filter: blur(10px); transition: transform var(--medium) var(--ease); }
+.screen button {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 60%, #03112570);
+  display: flex;
+  align-items: end;
+  padding: 4%;
+}
+.screen button svg {
+  box-sizing: content-box;
+  width: clamp(26px, 2.6vw, 36px);
+  height: auto;
+  padding: clamp(.7rem, 1vw, 1rem);
+  color: var(--ink-900);
+  background: #f4fbffed;
+  border-radius: 50%;
+  transition: transform var(--medium) var(--ease);
+}
 .screen button:hover svg { transform: scale(1.1); }
 .screen button:focus-visible { outline-offset: -4px; }
 .source { margin-top: 1rem; color: var(--steel-dim); font-size: .88rem; }
 @media (min-width: 621px) and (aspect-ratio > 1/1) and (prefers-reduced-motion: no-preference) {
-  .copy {
-    transform: translateX(calc(-46vw * var(--progress)));
-    opacity: calc(1 - var(--progress) * 1.45);
+  .hero, .interview { overflow: visible; pointer-events: none; }
+  .copy, .model-link, .film { pointer-events: auto; }
+  .copy, .model-link {
+    transform: translateY(var(--intro-offset, 0px));
+    opacity: var(--intro-alpha, 1);
+    visibility: var(--intro-visibility, visible);
   }
   .film {
-    transform: translateX(calc(54vw * (1 - var(--progress))));
-    opacity: calc(1.65 * var(--progress));
+    transform: translateY(var(--film-offset, 0px));
+    opacity: var(--film-alpha, 0);
+    visibility: var(--film-visibility, hidden);
   }
 }
 @media (min-width: 621px) and (max-height: 560px) and (orientation: landscape) {

@@ -1,7 +1,8 @@
 import {
-  AdditiveBlending, AmbientLight, BoxGeometry, CanvasTexture,
+  AdditiveBlending, AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture,
   DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Group,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
+  Float32BufferAttribute, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
+  Points, PointsMaterial,
   PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -122,11 +123,43 @@ function coating() {
     ctx.lineWidth = 2
     ctx.strokeStyle = '#87dcffab'
     ctx.strokeRect(4, 4, width - 8, height - 8)
+    const edge = ctx.createLinearGradient(0, 0, 0, height)
+    edge.addColorStop(0, '#001a32b0')
+    edge.addColorStop(.13, '#001a3200')
+    edge.addColorStop(.94, '#d5efff00')
+    edge.addColorStop(1, '#d5efff60')
+    ctx.fillStyle = edge
+    ctx.fillRect(0, 0, width, height)
     ctx.fillStyle = '#d7f9ff66'
     for (let x = 18; x < width; x += 10) {
       for (let y = 18; y < height; y += 10) ctx.fillRect(x, y, 1.5, 1.5)
     }
   })
+}
+
+// 金属表面的拉丝纹理由固定相位生成，旋转时保持在电极上。
+function brushedMetal() {
+  return texture(1024, 768, (ctx, width, height) => {
+    for (let y = 0; y < height; y++) {
+      const intensity = 219 + Math.round(18 * Math.sin(y * 1.7) + 15 * Math.cos(y * 5.2))
+      ctx.fillStyle = 'rgb(' + intensity + ' ' + intensity + ' ' + intensity + ')'
+      ctx.fillRect(0, y, width, 1)
+    }
+  })
+}
+
+function chargeField(map) {
+  const positions = []
+  for (let row = 0; row < 14; row++) {
+    for (let col = 0; col < 21; col++) {
+      positions.push((col - 10) * .225, 0, (row - 6.5) * .263)
+    }
+  }
+  const dots = new BufferGeometry()
+  dots.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  return new Points(dots, new PointsMaterial({
+    map, size: .14, color: 0x9bfaff, transparent: true, blending: AdditiveBlending, depthWrite: false
+  }))
 }
 
 export function createSensor(host, onReady) {
@@ -156,16 +189,20 @@ export function createSensor(host, onReady) {
   const traces = electrodes()
   const glow = glowMap()
   const finish = coating()
+  const grain = brushedMetal()
 
-  function plate(offset, thickness, color, metalness, opacity = 1) {
+  function plate(offset, thickness, color, metalness, opacity = 1, flexible = false) {
     const layer = new Group()
     body.add(layer)
     layers.push({ layer, offset })
     const material = new MeshStandardMaterial({
       color, metalness, roughness: .2, transparent: opacity < 1, opacity,
-      depthWrite: opacity === 1, envMapIntensity: 1.55
+      depthWrite: opacity === 1, envMapIntensity: 1.55,
+      map: metalness > .7 ? grain : null
     })
-    const edge = new RoundedBoxGeometry(width, thickness, depth, 3, .045)
+    const edge = flexible
+      ? new BoxGeometry(width, thickness, depth, 32)
+      : new RoundedBoxGeometry(width, thickness, depth, 3, .045)
     layer.add(new Mesh(edge, material))
     return layer
   }
@@ -181,7 +218,7 @@ export function createSensor(host, onReady) {
   function perimeter(layer, y, color) {
     const material = new MeshBasicMaterial({ color })
     for (const side of [-1, 1]) {
-      const long = new Mesh(new BoxGeometry(width - .065, .012, .013), material)
+      const long = new Mesh(new BoxGeometry(width - .065, .012, .013, 32), material)
       long.position.set(0, y, side * (depth / 2 - .009))
       const short = new Mesh(new BoxGeometry(.013, .012, depth - .065), material)
       short.position.set(side * (width / 2 - .009), y, 0)
@@ -195,8 +232,19 @@ export function createSensor(host, onReady) {
   const lowerConductor = plate(-.93, .064, 0xffbd73, .83)
   surface(lowerConductor, finish, .034, .8)
   perimeter(lowerConductor, .008, 0xffd79f)
-  const dielectric = plate(-.53, .115, 0x178dc8, .36, .78)
+  const dielectric = plate(-.53, .115, 0x178dc8, .36, .78, true)
   perimeter(dielectric, .025, 0x70efff)
+  // 使柔性层两侧轻微下弯，保持边缘高光与薄膜贴合。
+  for (const part of dielectric.children) {
+    const vertices = part.geometry.attributes.position
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i) + part.position.x
+      vertices.setY(i, vertices.getY(i) - .014 * x * x)
+    }
+    part.geometry.computeVertexNormals()
+  }
+  const charges = chargeField(glow)
+  dielectric.add(charges)
   const upperConductor = plate(.38, .105, 0x89c2dc, .77)
   surface(upperConductor, finish, .054, .95)
   perimeter(upperConductor, -.02, 0xbceeff)
@@ -223,20 +271,29 @@ export function createSensor(host, onReady) {
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let active = false
+  let paused = false
   let frame = 0
   let time = 0
   let lastFrame = 0
   function render(now) {
     if (!active || document.hidden) return
-    if (!motion.matches) frame = requestAnimationFrame(render)
+    if (!motion.matches && !paused) frame = requestAnimationFrame(render)
     if (now && now - lastFrame < 1000 / 40) return
-    time += Math.min(.05, (now - lastFrame) / 1000)
+    if (lastFrame) time += Math.min(.1, (now - lastFrame) / 1000)
     lastFrame = now
-    const separation = .94 + Math.sin(time * 1.25) * .085
-    body.rotation.y = -.67 + time * Math.PI / 14
+    // 十秒一轮。两侧向中间合拢时，保留各层厚度，接触后再逐渐分离。
+    const phase = time % 10
+    const contact = MathUtils.smoothstep(phase, 1.8, 4) - MathUtils.smoothstep(phase, 4.35, 7.1)
+    const pulse = MathUtils.smoothstep(phase, 3.6, 4.4) - MathUtils.smoothstep(phase, 5.6, 7.8)
+    body.rotation.y = -.67 + time * Math.PI / 19
     body.position.y = .07 * Math.sin(time * .92)
-    for (const { layer, offset } of layers) layer.position.y = offset * separation
-    flare.opacity = .58 + .36 * Math.cos(1.25 * time)
+    for (const { layer, offset } of layers) {
+      const outerGap = offset > 0 ? offset - .38 : offset + .53
+      layer.position.y = offset - (Math.sign(offset) * .4 + outerGap * .51) * contact
+    }
+    charges.position.y = .06 + .035 * (1 - contact)
+    charges.material.opacity = .18 + pulse * .82
+    flare.opacity = .48 + pulse * .52
     renderer.render(scene, camera)
     if (onReady) {
       onReady()
@@ -263,6 +320,10 @@ export function createSensor(host, onReady) {
   motion.addEventListener('change', resume)
 
   return {
+    setPaused(value) {
+      paused = value
+      resume()
+    },
     dispose() {
       cancelAnimationFrame(frame)
       resize.disconnect()
@@ -276,6 +337,7 @@ export function createSensor(host, onReady) {
       traces.dispose()
       glow.dispose()
       finish.dispose()
+      grain.dispose()
       scene.environment.dispose()
       renderer.dispose()
       canvas.remove()

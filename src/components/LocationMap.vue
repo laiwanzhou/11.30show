@@ -1,15 +1,18 @@
 <script setup>
+import { ref } from 'vue'
+import { useReveal } from '../composables/useReveal'
+
 const land = import.meta.env.BASE_URL + 'assets/china-regions.svg'
+const section = ref(null)
+useReveal(section)
 </script>
 
 <template>
-  <section id="locations" class="locations" aria-label="城市坐标">
-    <div class="atlas" role="img" aria-label="中国地图，成都以青色标注，北京以金色标注">
-      <div class="atlas__canvas">
-        <img :src="land" alt="" width="695" height="660" loading="lazy" />
-        <span class="city city--chengdu">成都</span>
-        <span class="city city--beijing">北京</span>
-      </div>
+  <section id="locations" ref="section" class="locations light-section" aria-label="城市坐标">
+    <div class="atlas" data-reveal role="img" aria-label="中国地图，成都以青色标注，北京以金色标注">
+      <img class="atlas__land" :src="land" alt="" width="695" height="660" loading="lazy" />
+      <span class="city city--chengdu">成都</span>
+      <span class="city city--beijing">北京</span>
 
       <!-- 横屏单列南海诸岛，让大陆与岛屿都能在一屏内完整呈现。 -->
       <svg class="atlas__inset" viewBox="367 417 174 250" aria-hidden="true">
@@ -25,7 +28,7 @@ const land = import.meta.env.BASE_URL + 'assets/china-regions.svg'
   display: grid;
   place-items: center;
   min-height: var(--map-height);
-  background: radial-gradient(ellipse at center, #fff, #f1f6fb);
+  background: radial-gradient(ellipse at 50% 45%, #fff 22%, #edf5fb);
   position: relative;
   isolation: isolate;
 }
@@ -41,22 +44,21 @@ const land = import.meta.env.BASE_URL + 'assets/china-regions.svg'
 }
 
 .atlas {
+  /* 横屏主图与南海附图的交界位于两段海域线之间。 */
+  --view-height: 478;
   position: relative;
-  width: min(98%, calc((var(--map-height) - 2rem) * 695 / 478));
-  aspect-ratio: 695 / 478;
-  overflow: hidden;
+  width: min(98%, calc((var(--map-height) - 2rem) * 695 / var(--view-height)));
+  aspect-ratio: 695 / var(--view-height);
   container-type: inline-size;
 }
 
-.atlas__canvas {
-  position: relative;
+.atlas__land {
   width: 100%;
-  aspect-ratio: 695 / 660;
-}
-
-.atlas__canvas img {
-  width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  filter: drop-shadow(0 1px 0 #a6c1d6) drop-shadow(0 2px 0 #bfd3e2)
+    drop-shadow(0 0.65cqw 0.8cqw rgb(42 84 118 / 16%));
 }
 
 .atlas__inset {
@@ -76,7 +78,7 @@ const land = import.meta.env.BASE_URL + 'assets/china-regions.svg'
   transform: translate(-50%, -50%);
   width: 5.8cqw;
   height: 5.8cqw;
-  color: #0a2036;
+  color: var(--paper-ink);
   font: 700 clamp(0.95rem, 2cqw, 1.65rem) / 1 var(--font-display);
   white-space: nowrap;
   text-shadow: 0 0 4px white, 0 0 8px white;
@@ -88,32 +90,59 @@ const land = import.meta.env.BASE_URL + 'assets/china-regions.svg'
   height: 100%;
   border: 1px solid var(--halo);
   border-radius: 50%;
-  box-shadow: 0 0 0 0.9cqw var(--glow);
+  box-shadow: inset 0 0 1.3cqw var(--glow), 0 0 0.85cqw 0.35cqw var(--glow);
 }
 
 /* 城市中心使用原始底图的坐标系，宽窄屏共用同一组位置。 */
 .city--chengdu {
   left: calc(340 / 695 * 100%);
-  top: calc(302 / 660 * 100%);
+  top: calc(302 / var(--view-height) * 100%);
   --halo: #00a7c69c;
-  --glow: #00b7d315;
+  --glow: #00b7d346;
 }
 
 .city--beijing {
   left: calc(478 / 695 * 100%);
-  top: calc(179 / 660 * 100%);
+  top: calc(179 / var(--view-height) * 100%);
   --halo: #f59d22b3;
-  --glow: #ffb12d1f;
+  --glow: #ffb12d59;
 }
 
 @media (max-aspect-ratio: 1/1) {
+  .locations {
+    min-height: auto;
+    padding-block: clamp(1.5rem, 7vw, 4rem);
+  }
+
   .atlas {
-    width: 98%;
-    aspect-ratio: 695 / 660;
+    --view-height: 660;
   }
 
   .atlas__inset {
     display: none;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .atlas[data-reveal] {
+    transition: opacity var(--slow) var(--ease), transform 1000ms var(--ease);
+  }
+
+  .atlas:not(.is-in) {
+    transform: scale(0.96);
+  }
+
+  .is-in .city::before {
+    animation: breathe 4.5s ease-in-out infinite;
+  }
+
+  .is-in .city--beijing::before {
+    animation-delay: -1.8s;
+  }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.6; }
+  50% { transform: scale(1.1); opacity: 1; }
 }
 </style>

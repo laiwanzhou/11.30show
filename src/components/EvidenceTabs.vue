@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 
 const props = defineProps({
   product: { type: Object, required: true }
@@ -13,6 +13,16 @@ const groups = [
 ]
 const active = ref(groups[0])
 const selected = ref({ papers: 0, patents: 0 })
+const mobileLayout = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 540px)')
+const compact = ref(mobileLayout.matches)
+
+function updateLayout() {
+  compact.value = mobileLayout.matches
+}
+
+mobileLayout.addEventListener('change', updateLayout)
+onBeforeUnmount(() => mobileLayout.removeEventListener('change', updateLayout))
+
 const current = computed(() => {
   const key = active.value.key
   return props.product[key][selected.value[key]]
@@ -23,15 +33,25 @@ function selectTab(event, group) {
   event.currentTarget.querySelector('#' + props.product.id + '-' + group.key).focus()
 }
 
-function preview(index) {
+function preview(index, event) {
   const { key, kind } = active.value
-  selected.value[key] = index
-  emit('preview', { kind, items: props.product[key], index })
+  const select = (next) => {
+    selected.value[key] = next
+  }
+  // 触屏浏览器不一定自动聚焦按钮，关闭弹窗时应回到原来的入口。
+  event.currentTarget.focus({ preventScroll: true })
+  select(index)
+  emit('preview', { kind, items: props.product[key], index, select })
+}
+
+function selectRow(index, event) {
+  if (compact.value) return preview(index, event)
+  selected.value[active.value.key] = index
 }
 </script>
 
 <template>
-  <div class="ev">
+  <div class="ev" :class="{ 'is-compact': compact }">
     <div
       class="ev__tabs"
       role="tablist"
@@ -63,7 +83,8 @@ function preview(index) {
         class="ev__thumb"
         type="button"
         :aria-label="'放大预览：' + current.title"
-        @click="preview(selected[active.key])"
+        aria-haspopup="dialog"
+        @click="preview(selected[active.key], $event)"
       >
         <img :key="current.id" :src="current.image" alt="" loading="lazy" />
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -92,8 +113,9 @@ function preview(index) {
               <button
                 type="button"
                 class="ev__select"
-                :aria-pressed="selected[group.key] === index"
-                @click="selected[group.key] = index"
+                :aria-pressed="compact ? undefined : selected[group.key] === index"
+                :aria-haspopup="compact ? 'dialog' : undefined"
+                @click="selectRow(index, $event)"
               >
                 <span v-if="group.kind === 'paper'" class="ev__source">
                   {{ item.journal }} · {{ item.year }}
@@ -104,16 +126,20 @@ function preview(index) {
                 <span class="ev__title">{{ item.title }}</span>
                 <span class="ev__authors">{{ item.authors || item.inventors }}</span>
               </button>
-              <button
+              <component
+                :is="compact ? 'span' : 'button'"
                 class="ev__row-btn"
-                type="button"
-                :aria-label="'打开' + group.label + '：' + item.title"
-                @click="preview(index)"
+                :type="compact ? undefined : 'button'"
+                :aria-hidden="compact"
+                :aria-haspopup="compact ? undefined : 'dialog'"
+                :aria-label="compact ? undefined : '放大预览：' + item.title"
+                @click="preview(index, $event)"
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 19 19 5M5 5h14v14" />
+                  <circle cx="10" cy="10" r="7" />
+                  <path d="M15 15l6 6M7 10h6M10 7v6" />
                 </svg>
-              </button>
+              </component>
             </li>
           </ul>
         </div>
@@ -293,6 +319,17 @@ button.ev__thumb {
   color: white;
 }
 
+.is-compact .ev__select {
+  grid-column: 1 / -1;
+  padding-right: 3.25rem;
+}
+
+.is-compact .ev__row-btn {
+  position: absolute;
+  right: 0;
+  pointer-events: none;
+}
+
 @media (max-width: 760px) {
   .ev__body {
     grid-template-columns: minmax(0, 1fr);
@@ -312,8 +349,5 @@ button.ev__thumb {
     font-size: .8125rem;
   }
 
-  .ev__select {
-    padding-right: .5rem;
-  }
 }
 </style>

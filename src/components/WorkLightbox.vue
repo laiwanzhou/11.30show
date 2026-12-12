@@ -18,6 +18,7 @@ const emit = defineEmits(['close', 'update:index'])
 
 const viewer = ref(null)
 const zoom = ref(false)
+const stage = ref(null)
 let previousOverflow = ''
 
 const current = computed(() => props.items[props.index] || null)
@@ -35,10 +36,14 @@ function step(dir) {
 
 function dismiss() {
   if (!viewer.value?.open) return
-  viewer.value.close()
   document.body.style.overflow = previousOverflow
+  viewer.value.close()
   zoom.value = false
 }
+
+watch([() => props.index, zoom], () => {
+  stage.value?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+}, { flush: 'post' })
 
 watch(
   () => props.open,
@@ -66,18 +71,34 @@ onBeforeUnmount(dismiss)
       @click.self="close"
     >
       <div class="lb__bar">
-        <p class="lb__count tabular">
-          {{ String(index + 1).padStart(2, '0') }} / {{ String(items.length).padStart(2, '0') }}
-        </p>
-        <div class="lb__bar-actions">
-          <button class="lb__btn" type="button" @click="zoom = !zoom">
-            {{ zoom ? '适应窗口' : '原始尺寸' }}
+        <div class="lb__nav">
+          <button v-if="items.length > 1" class="lb__arrow" type="button" aria-label="上一张" @click="step(-1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
           </button>
-          <button class="lb__btn" type="button" autofocus @click="close">关闭</button>
+          <p class="lb__count tabular" aria-live="polite">
+            {{ String(index + 1).padStart(2, '0') }} / {{ String(items.length).padStart(2, '0') }}
+          </p>
+          <button v-if="items.length > 1" class="lb__arrow" type="button" aria-label="下一张" @click="step(1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+        <div class="lb__bar-actions">
+          <button class="lb__btn" type="button" :aria-label="zoom ? '适应窗口' : '原始尺寸'" @click="zoom = !zoom">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" />
+              <path d="M15 15l6 6M7 10h6" />
+              <path v-if="!zoom" d="M10 7v6" />
+            </svg>
+            <span>{{ zoom ? '适应窗口' : '原始尺寸' }}</span>
+          </button>
+          <button class="lb__btn" type="button" autofocus aria-label="关闭" @click="close">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5" /></svg>
+            <span>关闭</span>
+          </button>
         </div>
       </div>
 
-      <div v-if="current" class="lb__stage" :class="{ 'is-zoom': zoom }" @click.self="close">
+      <div v-if="current" ref="stage" class="lb__stage" :class="{ 'is-zoom': zoom }" @click.self="close">
         <img
           :key="current.id"
           class="lb__img"
@@ -87,32 +108,21 @@ onBeforeUnmount(dismiss)
         />
       </div>
 
-      <div v-if="current" class="lb__foot" aria-live="polite">
-        <div class="lb__meta">
-          <p class="lb__title">{{ current.title }}</p>
+      <div v-if="current" class="lb__foot">
+        <div v-for="(item, i) in items" :key="item.id" class="lb__meta" :aria-hidden="i !== index">
+          <p class="lb__title">{{ item.title }}</p>
           <p class="lb__sub">
             <template v-if="kind === 'patent'">
-              <span class="tabular">{{ current.pubNo }}</span>
+              <span class="tabular">{{ item.pubNo }}</span>
               <span class="lb__sep">·</span>
-              <span :class="{ 'lb__ok': current.status === '已授权' }">{{ current.status }}</span>
+              <span :class="{ 'lb__ok': item.status === '已授权' }">{{ item.status }}</span>
             </template>
             <template v-else>
-              <span>{{ current.journal }}</span>
+              <span>{{ item.journal }}</span>
               <span class="lb__sep">·</span>
-              <span class="tabular">{{ current.year }}</span>
+              <span class="tabular">{{ item.year }}</span>
             </template>
           </p>
-        </div>
-
-        <div v-if="items.length > 1" class="lb__nav">
-          <button class="lb__arrow" type="button" @click="step(-1)">
-            <span class="sr-only">上一张</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-          </button>
-          <button class="lb__arrow" type="button" @click="step(1)">
-            <span class="sr-only">下一张</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-          </button>
         </div>
       </div>
     </dialog>
@@ -165,6 +175,10 @@ onBeforeUnmount(dismiss)
 }
 
 .lb__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
   font-size: 0.875rem;
   color: var(--steel);
   padding: 0.5rem 1rem;
@@ -209,16 +223,18 @@ onBeforeUnmount(dismiss)
 }
 
 .lb__foot {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
+  display: grid;
   padding: 1rem clamp(1rem, 4vw, 2.5rem) 1.25rem;
   border-top: 1px solid var(--line);
 }
 
 .lb__meta {
+  grid-area: 1 / 1;
   min-width: 0;
+}
+
+.lb__meta[aria-hidden="true"] {
+  visibility: hidden;
 }
 
 .lb__title {
@@ -248,7 +264,8 @@ onBeforeUnmount(dismiss)
 
 .lb__nav {
   display: flex;
-  gap: 0.5rem;
+  gap: .8rem;
+  align-items: center;
   flex-shrink: 0;
 }
 
@@ -267,23 +284,37 @@ onBeforeUnmount(dismiss)
   background: rgba(255, 255, 255, 0.04);
 }
 
-.lb__arrow svg {
-  width: 18px;
-  height: 18px;
+.lb__bar svg {
+  width: 20px;
+  height: 20px;
   fill: none;
-  stroke: var(--bone);
+  stroke: currentColor;
   stroke-width: 1.6;
 }
 
-@media (max-width: 640px) {
-  .lb__foot {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.85rem;
+@media (max-width: 640px), (max-height: 540px) {
+  .lb__bar {
+    padding: .375rem .75rem;
+    gap: .375rem;
   }
 
-  .lb__nav {
-    justify-content: flex-end;
+  .lb__nav, .lb__bar-actions {
+    gap: .375rem;
   }
+
+  .lb__btn {
+    padding: 0;
+    width: 44px;
+  }
+
+  .lb__btn span { display: none; }
+  .lb__count { font-size: .75rem; letter-spacing: .04em; }
+  .lb__stage { padding: .625rem; }
+  .lb__img { max-width: 100%; }
+}
+
+@media (max-height: 540px) {
+  .lb[open] { grid-template-rows: auto minmax(0, 1fr); }
+  .lb__foot { display: none; }
 }
 </style>

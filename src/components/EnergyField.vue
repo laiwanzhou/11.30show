@@ -30,6 +30,8 @@ function paint() {
   ctx.strokeStyle = color
   for (let i = 0; i < 105; i++) {
     const t = (i / 105) ** 1.9
+    ctx.shadowColor = '#00bcff'
+    ctx.shadowBlur = i < 8 ? 16 * scale : 0
     ctx.lineWidth = random() * 1.15 + .25
     ctx.globalAlpha = (.06 + .15 * random()) * (1 - t * .9)
     ctx.beginPath()
@@ -38,6 +40,7 @@ function paint() {
     ctx.bezierCurveTo(width * .86, height * (.39 + t * .38), width * .9, height * (.66 - t * .08), width * 1.08, height * ((mobile ? .32 : .01) - t * .33))
     ctx.stroke()
   }
+  ctx.shadowBlur = 0
   for (let i = 0; i < 1700; i++) {
     const x = random()
     const y = random()
@@ -63,5 +66,18 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; mask-image: linear-gradient(black 88%, transparent); }
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(black 88%, transparent);
+  transform-origin: 64% 66%;
+  animation: drift 11s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { opacity: .72; transform: scale(1.01); }
+  to { opacity: 1; transform: scale(1.095) rotate(-1deg); }
+}
+:global(.story.playing) canvas { animation-play-state: paused; }
 </style>

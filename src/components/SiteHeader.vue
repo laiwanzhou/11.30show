@@ -88,9 +88,10 @@ onBeforeUnmount(() => {
               <svg width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" /></svg>
             </button>
             <div v-show="submenu" id="product-menu" class="product-list">
-              <a v-for="p in products" :key="p.id" :href="'#' + p.id" @click="close">
-                <span>{{ p.index }}</span>{{ p.name }}
-              </a>
+              <div class="product-row" v-for="p in products" :key="p.id">
+                <a :href="'#' + p.id" @click="close"><span>{{ p.index }}</span>{{ p.name }}</a>
+                <a :href="'#' + p.id + '-results'" :aria-label="p.name + '研究成果'" @click="close">研究成果</a>
+              </div>
             </div>
           </template>
         </div>
@@ -148,14 +149,17 @@ svg:not(.brand svg) { fill: none; stroke: currentColor; stroke-width: 1.65; }
   position: absolute;
   top: calc(100% - .35rem);
   left: -1.5rem;
-  width: 15rem;
+  width: 21rem;
   padding: .75rem;
   background: var(--ink-800);
   border: 1px solid var(--line);
   border-radius: .8rem;
   box-shadow: 0 1rem 2rem rgb(0 0 0 / 25%);
 }
-.product-list a { display: block; padding: .6rem; font-size: .92rem; }
+.product-row { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.product-row + .product-row { border-top: 1px solid var(--line); }
+.product-list a { display: block; padding: .8rem .6rem; font-size: .92rem; }
+.product-row a:last-child { color: var(--energy); font-size: .82rem; }
 .product-list a:hover { background: var(--ink-700); }
 .product-list span { color: var(--energy); font-size: .8rem; margin-right: .6rem; }
 .contact {
@@ -186,6 +190,7 @@ svg:not(.brand svg) { fill: none; stroke: currentColor; stroke-width: 1.65; }
   .item { height: auto; flex-wrap: wrap; justify-content: space-between; padding: .2rem 0; }
   .expand { padding: 1rem; }
   .product-list { position: static; width: 100%; box-shadow: none; border: 0; padding: 0; }
+  .product-list a { padding-inline: .3rem; }
 }
 @media (max-width: 390px) {
   .header-inner { gap: .7rem; }

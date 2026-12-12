@@ -12,6 +12,11 @@ import { products } from './data/projects'
 
 const viewer = ref({ open: false, kind: 'paper', items: [], index: 0 })
 
+function changeDocument(index) {
+  viewer.value.index = index
+  viewer.value.select(index)
+}
+
 onMounted(() => {
   // Vue 挂载后再定位，保证直接打开章节链接与站内导航的位置一致。
   const target = document.getElementById(window.location.hash.slice(1))
@@ -25,10 +30,9 @@ onMounted(() => {
     <CoverSection />
     <ContentsRail />
     <ProductSection
-      v-for="(product, index) in products"
+      v-for="product in products"
       :key="product.id"
       :product="product"
-      :flip="index % 2 === 1"
       @preview="viewer = { open: true, ...$event }"
     />
     <TimelineSection />
@@ -36,8 +40,11 @@ onMounted(() => {
   </main>
   <AboutSection />
   <WorkLightbox
-    v-bind="viewer"
+    :open="viewer.open"
+    :kind="viewer.kind"
+    :items="viewer.items"
+    :index="viewer.index"
     @close="viewer.open = false"
-    @update:index="viewer.index = $event"
+    @update:index="changeDocument"
   />
 </template>
