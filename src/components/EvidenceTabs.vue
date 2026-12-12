@@ -1,10 +1,4 @@
 <script setup>
-/**
- * 论文 / 专利切换。
- *
- * 一个产品线下的两类成果并不是同一件事，所以用标签页分开，
- * 而不是混在一个列表里用角标区分——后者需要逐条辨认，前者一眼可数。
- */
 import { computed, ref } from 'vue'
 
 const props = defineProps({
@@ -13,369 +7,313 @@ const props = defineProps({
 
 const emit = defineEmits(['preview'])
 
-const tab = ref('papers')
+const groups = [
+  { key: 'papers', kind: 'paper', label: '论文' },
+  { key: 'patents', kind: 'patent', label: '专利' }
+]
+const active = ref(groups[0])
+const selected = ref({ papers: 0, patents: 0 })
+const current = computed(() => {
+  const key = active.value.key
+  return props.product[key][selected.value[key]]
+})
 
-const counts = computed(() => ({
-  papers: props.product.papers.length,
-  patents: props.product.patents.length
-}))
+function selectTab(event, group) {
+  active.value = group
+  event.currentTarget.querySelector('#' + props.product.id + '-' + group.key).focus()
+}
 
-const activeItems = computed(() =>
-  tab.value === 'papers' ? props.product.papers : props.product.patents
-)
-
-function open(item, i) {
-  emit('preview', { kind: tab.value === 'papers' ? 'paper' : 'patent', items: activeItems.value, index: i })
+function preview(index) {
+  const { key, kind } = active.value
+  selected.value[key] = index
+  emit('preview', { kind, items: props.product[key], index })
 }
 </script>
 
 <template>
   <div class="ev">
-    <div class="ev__head">
-      <div class="ev__tabs" role="tablist" aria-label="成果类型">
-        <button
-          class="ev__tab"
-          :class="{ 'is-on': tab === 'papers' }"
-          type="button"
-          role="tab"
-          :aria-selected="tab === 'papers'"
-          @click="tab = 'papers'"
-        >
-          论文
-          <span class="ev__n tabular">{{ counts.papers }}</span>
-        </button>
-        <button
-          class="ev__tab"
-          :class="{ 'is-on': tab === 'patents' }"
-          type="button"
-          role="tab"
-          :aria-selected="tab === 'patents'"
-          @click="tab = 'patents'"
-        >
-          专利
-          <span class="ev__n tabular">{{ counts.patents }}</span>
-        </button>
-      </div>
-
+    <div
+      class="ev__tabs"
+      role="tablist"
+      aria-label="成果类型"
+      @keydown.left.right.prevent="selectTab($event, active.key === 'papers' ? groups[1] : groups[0])"
+      @keydown.home.prevent="selectTab($event, groups[0])"
+      @keydown.end.prevent="selectTab($event, groups[1])"
+    >
+      <button
+        v-for="group in groups"
+        :id="product.id + '-' + group.key"
+        :key="group.key"
+        class="ev__tab"
+        type="button"
+        role="tab"
+        :aria-controls="product.id + '-' + group.key + '-panel'"
+        :aria-selected="active.key === group.key"
+        :tabindex="active.key === group.key ? 0 : -1"
+        @click="active = group"
+      >
+        {{ group.label }}
+        <span>{{ product[group.key].length }}</span>
+      </button>
     </div>
 
-    <!-- 论文：横向缩略序列，按年份倒序 -->
-    <ul v-if="tab === 'papers'" class="ev__strip" role="tabpanel">
-      <li v-for="(p, i) in activeItems" :key="p.id" class="ev__card">
-        <button class="ev__thumb" type="button" @click="open(p, i)">
-          <img :src="p.image" :alt="`${p.journal} 论文页面：${p.title}`" loading="lazy" />
-          <span v-if="p.note" class="ev__badge">{{ p.note }}</span>
-          <span class="ev__zoom" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <circle cx="10.5" cy="10.5" r="6.5" />
-              <path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" />
-            </svg>
-          </span>
-        </button>
+    <div class="ev__body">
+      <button
+        v-if="current"
+        class="ev__thumb"
+        type="button"
+        :aria-label="'放大预览：' + current.title"
+        @click="preview(selected[active.key])"
+      >
+        <img :key="current.id" :src="current.image" alt="" loading="lazy" />
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" />
+          <path d="M15 15l6 6M7 10h6M10 7v6" />
+        </svg>
+      </button>
+      <div v-else class="ev__thumb">暂无{{ active.label }}</div>
 
-        <div class="ev__info">
-          <p class="ev__title">{{ p.title }}</p>
-          <p class="ev__src">
-            <span>{{ p.journal }}</span>
-            <span class="ev__dot">·</span>
-            <span class="tabular">{{ p.year }}</span>
-          </p>
+      <div class="ev__lists">
+        <div
+          v-for="group in groups"
+          :id="product.id + '-' + group.key + '-panel'"
+          :key="group.key"
+          role="tabpanel"
+          :aria-labelledby="product.id + '-' + group.key"
+          :inert="active.key !== group.key"
+        >
+          <ul>
+            <li
+              v-for="(item, index) in product[group.key]"
+              :key="item.id"
+              class="ev__row"
+              :class="{ 'is-current': selected[group.key] === index }"
+            >
+              <button
+                type="button"
+                class="ev__select"
+                :aria-pressed="selected[group.key] === index"
+                @click="selected[group.key] = index"
+              >
+                <span v-if="group.kind === 'paper'" class="ev__source">
+                  {{ item.journal }} · {{ item.year }}
+                </span>
+                <span v-else class="ev__source">
+                  {{ item.pubNo }} · {{ item.date }} · {{ item.status }}
+                </span>
+                <span class="ev__title">{{ item.title }}</span>
+                <span class="ev__authors">{{ item.authors || item.inventors }}</span>
+              </button>
+              <button
+                class="ev__row-btn"
+                type="button"
+                :aria-label="'打开' + group.label + '：' + item.title"
+                @click="preview(index)"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 19 19 5M5 5h14v14" />
+                </svg>
+              </button>
+            </li>
+          </ul>
         </div>
-      </li>
-    </ul>
-
-    <!-- 专利：文件名长，用列表更合适 -->
-    <ul v-else class="ev__list" role="tabpanel">
-      <li v-for="(p, i) in activeItems" :key="p.id" class="ev__row">
-        <button class="ev__row-btn" type="button" @click="open(p, i)">
-          <span class="ev__row-thumb">
-            <img :src="p.image" :alt="`专利文件：${p.title}`" loading="lazy" />
-          </span>
-          <span class="ev__row-main">
-            <span class="ev__row-title">{{ p.title }}</span>
-            <span class="ev__row-meta">
-              <span class="tabular">{{ p.pubNo }}</span>
-              <span class="ev__dot">·</span>
-              <span class="tabular">{{ p.date }}</span>
-              <span class="ev__dot">·</span>
-              <span class="ev__status" :class="{ 'is-granted': p.status === '已授权' }">
-                {{ p.status }}
-              </span>
-            </span>
-          </span>
-          <span class="ev__row-open" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
-          </span>
-        </button>
-      </li>
-    </ul>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .ev {
+  --ev-rule: #cbd9e6;
+  color: var(--paper-ink);
   min-width: 0;
 }
 
-.ev__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.9rem;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 1.5rem;
+.ev button:focus-visible {
+  outline-color: var(--blue);
 }
 
 .ev__tabs {
   display: flex;
-  gap: 0.35rem;
+  gap: 2rem;
+  border-bottom: 1px solid var(--ev-rule);
 }
 
 .ev__tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.9rem;
-  font-size: 0.875rem;
-  color: var(--steel);
-  border: 1px solid transparent;
-  transition: color 200ms var(--ease), border-color 200ms var(--ease),
-    background-color 200ms var(--ease);
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  padding: .65rem 0;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--paper-secondary);
+  font-size: 1.125rem;
+  font-weight: 600;
+  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
 
-.ev__tab:hover {
-  color: var(--bone);
+.ev__tab span {
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.ev__tab.is-on {
-  color: var(--ink-900);
-  background: var(--bone);
-  border-color: var(--bone);
+.ev__tab:hover,
+.ev__tab[aria-selected="true"] {
+  color: var(--blue);
+  border-color: currentColor;
 }
 
-.ev__n {
-  font-size: 0.65rem;
-  opacity: 0.6;
-}
-
-
-/* 论文横向条 */
-.ev__strip {
+.ev__body {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(180px, min(31%, 34svh));
-  gap: 1rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-}
-
-.ev__card {
-  min-width: 0;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: start;
+  margin-top: clamp(1.5rem, 3vw, 2.75rem);
 }
 
 .ev__thumb {
   position: relative;
-  display: block;
+  display: grid;
+  place-items: center;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: #fff;
-  transition: border-color 260ms var(--ease), transform 260ms var(--ease);
+  height: clamp(22rem, 35vw, 29rem);
+  padding: clamp(1.25rem, 2.4vw, 2rem);
+  background: linear-gradient(140deg, #e8eff6, #d9e6f0);
+}
+
+button.ev__thumb {
+  cursor: zoom-in;
 }
 
 .ev__thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-  transition: transform 500ms var(--ease), opacity 300ms var(--ease);
-  opacity: 0.94;
-}
-
-.ev__thumb:hover {
-  border-color: var(--energy);
+  position: absolute;
+  max-width: 85%;
+  max-height: 86%;
+  box-shadow: 0 12px 26px #192d481f, 0 2px 6px #192d4812;
+  transition: transform var(--medium) var(--ease);
 }
 
 .ev__thumb:hover img {
-  transform: scale(1.035);
-  opacity: 1;
+  transform: scale(1.025);
 }
 
-.ev__badge {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  padding: 0.15rem 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.55rem;
-  letter-spacing: 0.1em;
-  color: var(--ink-900);
-  background: var(--energy);
-}
-
-.ev__zoom {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.5rem;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  background: rgba(6, 9, 12, 0.8);
-  border: 1px solid var(--line-strong);
-  opacity: 0;
-  transition: opacity 220ms var(--ease);
-}
-
-.ev__thumb:hover .ev__zoom,
-.ev__thumb:focus-visible .ev__zoom {
-  opacity: 1;
-}
-
-.ev__zoom svg {
-  width: 13px;
-  height: 13px;
+.ev svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke: currentColor;
+  stroke-width: 1.65;
   fill: none;
-  stroke: var(--bone);
-  stroke-width: 1.6;
 }
 
-.ev__info {
-  padding-top: 0.7rem;
+.ev__thumb svg {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  padding: .65rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--blue);
+  background: white;
+  border-radius: 50%;
 }
 
-.ev__title {
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: #c4c1b8;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.ev__src {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-  color: var(--steel-dim);
-}
-
-.ev__dot {
-  opacity: 0.5;
-}
-
-/* 专利列表 */
-.ev__list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--line);
-}
-
-.ev__row {
-  border-bottom: 1px solid var(--line);
-}
-
-.ev__row-btn {
+/* 两组列表共用网格行，由内容较多的一组决定整体高度。 */
+.ev__lists {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) 24px;
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-  padding: 0.9rem 0.2rem;
-  text-align: left;
-  transition: background-color 220ms var(--ease);
-}
-
-.ev__row-btn:hover {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.ev__row-thumb {
-  display: block;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: #fff;
-}
-
-.ev__row-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top center;
-}
-
-.ev__row-main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
   min-width: 0;
 }
 
-.ev__row-title {
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--bone);
+.ev__lists [role="tabpanel"] {
+  grid-area: 1 / 1;
+  min-width: 0;
 }
 
-.ev__row-meta {
-  display: flex;
-  flex-wrap: wrap;
+.ev__lists [inert] {
+  visibility: hidden;
+}
+
+.ev__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
-  color: var(--steel-dim);
+  border-bottom: 1px solid var(--ev-rule);
 }
 
-.ev__status {
-  color: var(--steel);
+.ev__select {
+  display: grid;
+  gap: .45rem;
+  width: 100%;
+  padding: 1.25rem 1rem 1.25rem 0;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.ev__status.is-granted {
-  color: var(--energy);
+.ev__row:first-child .ev__select {
+  padding-top: 0;
 }
 
-.ev__row-open svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: var(--steel-dim);
-  stroke-width: 1.5;
-  transition: transform 240ms var(--ease), stroke 240ms var(--ease);
+.ev__source,
+.ev__authors {
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--paper-secondary);
 }
 
-.ev__row-btn:hover .ev__row-open svg {
-  transform: translateX(3px);
-  stroke: var(--energy);
+.ev__source {
+  font-weight: 600;
 }
 
-@media (max-width: 640px) {
+.ev__title {
+  font-size: clamp(1.125rem, 1.55vw, 1.375rem);
+  font-weight: 600;
+  line-height: 1.35;
+  transition: color var(--fast) var(--ease);
+}
 
-  .ev__strip {
-    grid-auto-columns: 62%;
+.ev__row-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ev-rule);
+  border-radius: 50%;
+  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+
+.is-current .ev__title,
+.ev__select:hover .ev__title {
+  color: var(--blue);
+}
+
+.is-current .ev__row-btn,
+.ev__row-btn:hover {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+
+@media (max-width: 760px) {
+  .ev__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
   }
 
-  .ev__row-btn {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 0.85rem;
+  .ev__thumb {
+    height: clamp(13rem, 62vw, 20rem);
   }
 
-  .ev__row-open {
-    display: none;
+  .ev__title {
+    font-size: 1rem;
+  }
+
+  .ev__source,
+  .ev__authors {
+    font-size: .8125rem;
+  }
+
+  .ev__select {
+    padding-right: .5rem;
   }
 }
 </style>
-

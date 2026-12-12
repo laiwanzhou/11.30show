@@ -187,7 +187,7 @@ export const products = [
     name: '自供能无线键盘',
     latin: 'Self-Powered Keyboard',
     model: 'SPK-1',
-    tagline: '每一次击键，既是一个字符，也是一度电。',
+    tagline: '每一次击键，同时完成信息输入与能量采集。',
     summary:
       '按键下方叠放摩擦电俘能单元，按下的行程本身产生电能与编码信号。整机不含电池，也不需要外接线缆，指纹级的击键力度与节奏同时成为可用的身份特征。',
     detail:
@@ -319,8 +319,17 @@ export const site = {
 }
 
 export const navItems = [
-  { id: 'cover', label: '封面' },
-  ...products.map((p) => ({ id: p.id, label: p.name, index: p.index })),
-  { id: 'locations', label: '地图' },
-  { id: 'about', label: '关于' }
+  { id: 'cover', label: '首页' },
+  { id: 'interview', label: '课题组专访' },
+  { id: 'platforms', label: '产品系列' },
+  { id: 'timeline', label: '研发历程' },
+  { id: 'locations', label: '科研布局' },
+  { id: 'about', label: '关于我们' }
+]
+
+// 按当前示例论文的年份排版，正式里程碑待课题组提供。
+export const milestones = [
+  { year: '2022', ids: ['keyboard'] },
+  { year: '2023', ids: ['array', 'stack'] },
+  { year: '2024', ids: ['power'] }
 ]

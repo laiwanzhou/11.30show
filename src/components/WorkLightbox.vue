@@ -5,7 +5,7 @@
  * 论文与专利的截图在列表里必然被缩得很小，这个弹层负责把字还给人。
  * 支持左右切换与 Esc 关闭，因为使用者很可能连着看好几张。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -16,9 +16,9 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'update:index'])
 
-const closeBtn = ref(null)
+const viewer = ref(null)
 const zoom = ref(false)
-let lastFocused = null
+let previousOverflow = ''
 
 const current = computed(() => props.items[props.index] || null)
 
@@ -33,43 +33,36 @@ function step(dir) {
   emit('update:index', next)
 }
 
-function onKey(e) {
-  if (!props.open) return
-  if (e.key === 'Escape') close()
-  if (e.key === 'ArrowRight') step(1)
-  if (e.key === 'ArrowLeft') step(-1)
+function dismiss() {
+  if (!viewer.value?.open) return
+  viewer.value.close()
+  document.body.style.overflow = previousOverflow
+  zoom.value = false
 }
 
 watch(
   () => props.open,
-  async (v) => {
-    document.body.style.overflow = v ? 'hidden' : ''
-    if (v) {
-      lastFocused = document.activeElement
-      await nextTick()
-      closeBtn.value?.focus()
-    } else {
-      zoom.value = false
-      lastFocused?.focus?.()
-    }
-  }
+  (open) => {
+    if (!open) return dismiss()
+    previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    viewer.value.showModal()
+  },
+  { flush: 'post' }
 )
 
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey)
-  document.body.style.overflow = ''
-})
+onBeforeUnmount(dismiss)
 </script>
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="open && current"
+    <dialog
+      ref="viewer"
       class="lb"
-      role="dialog"
-      aria-modal="true"
       :aria-label="kind === 'patent' ? '专利文件' : '论文页面'"
+      @cancel.prevent="close"
+      @keydown.right.prevent="step(1)"
+      @keydown.left.prevent="step(-1)"
       @click.self="close"
     >
       <div class="lb__bar">
@@ -80,11 +73,11 @@ onBeforeUnmount(() => {
           <button class="lb__btn" type="button" @click="zoom = !zoom">
             {{ zoom ? '适应窗口' : '原始尺寸' }}
           </button>
-          <button ref="closeBtn" class="lb__btn" type="button" @click="close">关闭</button>
+          <button class="lb__btn" type="button" autofocus @click="close">关闭</button>
         </div>
       </div>
 
-      <div class="lb__stage" :class="{ 'is-zoom': zoom }">
+      <div v-if="current" class="lb__stage" :class="{ 'is-zoom': zoom }" @click.self="close">
         <img
           :key="current.id"
           class="lb__img"
@@ -94,7 +87,7 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <div class="lb__foot">
+      <div v-if="current" class="lb__foot" aria-live="polite">
         <div class="lb__meta">
           <p class="lb__title">{{ current.title }}</p>
           <p class="lb__sub">
@@ -122,20 +115,27 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   </Teleport>
 </template>
 
 <style scoped>
-.lb {
+.lb[open] {
   position: fixed;
   inset: 0;
-  z-index: 120;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: rgba(4, 7, 9, 0.96);
+  background: rgba(5, 14, 26, 0.97);
   backdrop-filter: blur(12px);
-  animation: lb-in 200ms var(--ease);
+  animation: lb-in var(--fast) var(--ease);
 }
 
 @keyframes lb-in {
@@ -154,9 +154,9 @@ onBeforeUnmount(() => {
 }
 
 .lb__count {
-  font-size: 0.7rem;
+  font-size: 0.85rem;
   letter-spacing: 0.14em;
-  color: var(--steel-dim);
+  color: var(--steel);
 }
 
 .lb__bar-actions {
@@ -165,13 +165,13 @@ onBeforeUnmount(() => {
 }
 
 .lb__btn {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
+  font-size: 0.875rem;
   color: var(--steel);
-  padding: 0.4rem 0.8rem;
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+  border-radius: 2rem;
   border: 1px solid var(--line);
-  transition: color 200ms var(--ease), border-color 200ms var(--ease);
+  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
 
 .lb__btn:hover {
@@ -181,7 +181,10 @@ onBeforeUnmount(() => {
 
 .lb__stage {
   overflow: auto;
+  overscroll-behavior: contain;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: clamp(1rem, 3vw, 2rem);
 }
@@ -196,7 +199,7 @@ onBeforeUnmount(() => {
 }
 
 .lb__stage.is-zoom {
-  place-items: start center;
+  place-items: start safe center;
 }
 
 .lb__stage.is-zoom .lb__img {
@@ -252,10 +255,11 @@ onBeforeUnmount(() => {
 .lb__arrow {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid var(--line);
-  transition: border-color 200ms var(--ease), background-color 200ms var(--ease);
+  border-radius: 50%;
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
 }
 
 .lb__arrow:hover {

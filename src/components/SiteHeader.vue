@@ -1,109 +1,108 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { navItems, site } from '../data/projects'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { navItems, products, site } from '../data/projects'
 
-const emit = defineEmits(['navigate'])
-
+const mobileOpen = ref(false)
+const submenu = ref(false)
+const active = ref('cover')
 const scrolled = ref(false)
-const open = ref(false)
-const activeId = ref('cover')
+const header = ref(null)
+let sections = []
+let frame = 0
 
-let observer = null
-
-function onScroll() {
-  scrolled.value = window.scrollY > 24
+function update() {
+  frame = 0
+  scrolled.value = window.scrollY > 20
+  const section = sections.findLast(el => el.getBoundingClientRect().top <= window.innerHeight * .36)
+  active.value = section?.id ?? 'cover'
+  if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+    active.value = 'about'
+  }
 }
 
-function go(id) {
-  open.value = false
-  emit('navigate', id)
+function scheduleUpdate() {
+  if (!frame) frame = requestAnimationFrame(update)
 }
 
-/** 用 IntersectionObserver 标记当前所在分区，比监听 scroll 更省。 */
-function watchSections() {
-  const sections = navItems
-    .map((n) => document.getElementById(n.id))
-    .filter(Boolean)
+function close() {
+  submenu.value = false
+  mobileOpen.value = false
+}
 
-  observer = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((e) => e.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
-      if (visible[0]) activeId.value = visible[0].target.id
-    },
-    { rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.2, 0.6] }
-  )
-  sections.forEach((s) => observer.observe(s))
+function closeOutside(event) {
+  if (!header.value.contains(event.target)) close()
+}
+
+async function toggleMenu() {
+  if (mobileOpen.value) return close()
+  mobileOpen.value = true
+  await nextTick()
+  header.value.querySelector('nav a').focus({ preventScroll: true })
+}
+
+function escape() {
+  if (submenu.value) {
+    submenu.value = false
+    header.value.querySelector('.expand').focus()
+  } else if (mobileOpen.value) {
+    close()
+    header.value.querySelector('.menu').focus()
+  }
 }
 
 onMounted(() => {
-  onScroll()
-  window.addEventListener('scroll', onScroll, { passive: true })
-  watchSections()
+  sections = navItems.map(item => document.getElementById(item.id)).filter(Boolean)
+  update()
+  window.addEventListener('scroll', scheduleUpdate, { passive: true })
+  window.addEventListener('resize', scheduleUpdate)
+  document.addEventListener('pointerdown', closeOutside)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll)
-  observer?.disconnect()
+  cancelAnimationFrame(frame)
+  window.removeEventListener('scroll', scheduleUpdate)
+  window.removeEventListener('resize', scheduleUpdate)
+  document.removeEventListener('pointerdown', closeOutside)
 })
 </script>
 
 <template>
-  <header class="hdr" :class="{ 'is-scrolled': scrolled }">
-    <div class="hdr__inner">
-      <a class="hdr__brand" href="#cover" @click.prevent="go('cover')">
-        <span class="hdr__mark" aria-hidden="true">
-          <span class="hdr__bar" />
-          <span class="hdr__bar" />
-          <span class="hdr__bar" />
-        </span>
-        <span class="hdr__text">
-          <span class="hdr__lab">{{ site.lab }}</span>
-          <span class="hdr__sub">{{ site.labLatin }}</span>
-        </span>
+  <header ref="header" class="hdr" :class="{ solid: scrolled || mobileOpen }"
+    @keydown.esc="escape" @focusout="!$event.currentTarget.contains($event.relatedTarget) && close()">
+    <div class="header-inner">
+      <a class="brand" href="#cover" @click="close">
+        <svg viewBox="0 0 48 44" width="45" height="42" aria-hidden="true">
+          <path fill="#45deff" d="M1 29 24 40 47 29 47 34 24 45 1 34Z" />
+          <path fill="#8bdaff" d="M1 20 24 31 47 20 47 25 24 36 1 25Z" />
+          <path fill="white" d="M1 12 24 1 47 12 24 23Z M1 12 24 23 47 12 47 16 24 27 1 16Z" />
+        </svg>
+        <span>{{ site.lab }}</span>
       </a>
-
-      <nav class="hdr__nav" aria-label="主导航">
-        <a
-          v-for="item in navItems"
-          :key="item.id"
-          class="hdr__link"
-          :class="{ 'is-active': activeId === item.id }"
-          :href="`#${item.id}`"
-          @click.prevent="go(item.id)"
-        >
-          <span v-if="item.index" class="hdr__idx tabular">{{ item.index }}</span>
-          {{ item.label }}
-        </a>
+      <nav id="site-nav" :class="{ open: mobileOpen }" aria-label="主导航">
+        <div v-for="item in navItems" :key="item.id" class="item"
+          @focusout="!$event.currentTarget.contains($event.relatedTarget) && (submenu = false)">
+          <a :href="'#' + item.id" :aria-current="active === item.id ? 'location' : undefined" @click="close">{{ item.label }}</a>
+          <template v-if="item.id === 'platforms'">
+            <button type="button" class="expand" aria-label="产品目录" :aria-expanded="submenu" aria-controls="product-menu"
+              @click="submenu = !submenu">
+              <svg width="12" height="8" viewBox="0 0 12 8"><path d="m1 1 5 5 5-5" /></svg>
+            </button>
+            <div v-show="submenu" id="product-menu" class="product-list">
+              <a v-for="p in products" :key="p.id" :href="'#' + p.id" @click="close">
+                <span>{{ p.index }}</span>{{ p.name }}
+              </a>
+            </div>
+          </template>
+        </div>
       </nav>
-
-      <button
-        class="hdr__toggle"
-        type="button"
-        :aria-expanded="open"
-        aria-controls="mobile-nav"
-        @click="open = !open"
-      >
-        <span class="sr-only">{{ open ? '收起菜单' : '展开菜单' }}</span>
-        <span class="hdr__burger" :class="{ 'is-open': open }" aria-hidden="true">
-          <i /><i /><i />
-        </span>
+      <a class="contact" href="#contact" @click="close">联系我们
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M3 2h11v11"/></svg>
+      </a>
+      <button class="menu" type="button" aria-controls="site-nav" :aria-expanded="mobileOpen"
+        :aria-label="mobileOpen ? '收起菜单' : '展开菜单'" @click="toggleMenu">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path :d="mobileOpen ? 'M4 4 20 20 M20 4 4 20' : 'M1 8H23M1 16H23'"/></svg>
       </button>
     </div>
-
-    <nav v-if="open" id="mobile-nav" class="hdr__drawer" aria-label="移动端导航">
-      <a
-        v-for="item in navItems"
-        :key="item.id"
-        class="hdr__drawer-link"
-        :href="`#${item.id}`"
-        @click.prevent="go(item.id)"
-      >
-        <span v-if="item.index" class="tabular">{{ item.index }}</span>
-        {{ item.label }}
-      </a>
-    </nav>
   </header>
 </template>
 
@@ -112,216 +111,84 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0 0 auto;
   z-index: 40;
-  border-bottom: 1px solid transparent;
-  transition: background-color 400ms var(--ease), border-color 400ms var(--ease),
-    backdrop-filter 400ms var(--ease);
+  transition: background var(--medium) var(--ease);
 }
-
-.hdr.is-scrolled {
-  background: rgba(6, 9, 12, 0.82);
-  border-bottom-color: var(--line);
-  backdrop-filter: blur(14px) saturate(140%);
+.solid {
+  background: rgb(4 12 24 / 93%);
+  box-shadow: 0 1px var(--line);
+  backdrop-filter: blur(16px);
 }
-
-.hdr__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
+.header-inner, .brand, nav, .item, .contact, .menu, .expand { display: flex; align-items: center; }
+.header-inner {
+  max-width: 1920px;
+  margin: auto;
+  padding-inline: clamp(1.25rem, 4.5vw, 6rem);
   height: var(--header-h);
-  max-width: var(--measure);
-  margin-inline: auto;
-  padding-inline: var(--gutter);
+  justify-content: space-between;
+  gap: 1rem;
 }
-
-.hdr__brand {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  flex-shrink: 0;
-}
-
-/* 品牌标记：三层结构剖面，对应多层俘能薄膜 */
-.hdr__mark {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  width: 22px;
-}
-
-.hdr__bar {
-  height: 3px;
-  background: var(--bone);
-  transition: background-color 300ms var(--ease);
-}
-
-.hdr__bar:nth-child(1) {
-  width: 22px;
-  opacity: 0.9;
-}
-
-.hdr__bar:nth-child(2) {
-  width: 14px;
-  background: var(--energy);
-}
-
-.hdr__bar:nth-child(3) {
-  width: 18px;
-  opacity: 0.55;
-}
-
-.hdr__brand:hover .hdr__bar:nth-child(3) {
-  background: var(--signal);
-  opacity: 1;
-}
-
-.hdr__text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.hdr__lab {
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.hdr__sub {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--steel-dim);
-}
-
-.hdr__nav {
-  display: flex;
-  align-items: center;
-  gap: 0.15rem;
-}
-
-.hdr__link {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.5rem 0.72rem;
-  font-size: 0.875rem;
-  color: var(--steel);
-  border-radius: 2px;
-  transition: color 250ms var(--ease);
-}
-
-.hdr__link:hover {
-  color: var(--bone);
-}
-
-.hdr__link.is-active {
-  color: var(--bone);
-}
-
-.hdr__link.is-active::after {
+.brand { gap: .72rem; font-size: clamp(1.2rem, 1.55vw, 1.6rem); font-weight: 700; white-space: nowrap; }
+.brand svg { width: 1.75em; height: auto; }
+nav { gap: clamp(1.2rem, 2.5vw, 3rem); }
+.item { position: relative; height: var(--header-h); }
+.item > a { position: relative; font-size: .97rem; font-weight: 500; padding: .6rem 0; color: #d4e0ee; }
+.item > a:hover, .item > a[aria-current] { color: white; }
+.item > a[aria-current]::after {
   content: '';
+  height: 2px;
   position: absolute;
-  left: 0.72rem;
-  right: 0.72rem;
-  bottom: 0.15rem;
-  height: 1px;
+  bottom: 0;
+  inset-inline: 0;
   background: var(--energy);
 }
-
-.hdr__idx {
-  font-size: 0.6rem;
-  color: var(--energy);
-  opacity: 0.85;
+svg:not(.brand svg) { fill: none; stroke: currentColor; stroke-width: 1.65; }
+.expand { padding: .9rem .45rem; }
+.expand[aria-expanded=true] svg { transform: rotate(180deg); }
+.product-list {
+  position: absolute;
+  top: calc(100% - .35rem);
+  left: -1.5rem;
+  width: 15rem;
+  padding: .75rem;
+  background: var(--ink-800);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  box-shadow: 0 1rem 2rem rgb(0 0 0 / 25%);
 }
-
-.hdr__toggle {
-  display: none;
-  padding: 0.5rem;
+.product-list a { display: block; padding: .6rem; font-size: .92rem; }
+.product-list a:hover { background: var(--ink-700); }
+.product-list span { color: var(--energy); font-size: .8rem; margin-right: .6rem; }
+.contact {
+  gap: 1.2rem;
+  padding: .52rem 1.25rem;
+  border-radius: 2rem;
+  border: 1px solid #ffffff85;
+  color: white;
+  font-size: .9rem;
+  transition: background var(--fast), color var(--fast);
 }
-
-.hdr__burger {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  width: 22px;
-  height: 18px;
-}
-
-.hdr__burger i {
-  display: block;
-  height: 1.5px;
-  background: var(--bone);
-  transition: transform 300ms var(--ease), opacity 200ms var(--ease),
-    width 300ms var(--ease);
-}
-
-.hdr__burger i:nth-child(2) {
-  width: 70%;
-}
-
-.hdr__burger.is-open i:nth-child(1) {
-  transform: translateY(6.5px) rotate(45deg);
-}
-
-.hdr__burger.is-open i:nth-child(2) {
-  opacity: 0;
-}
-
-.hdr__burger.is-open i:nth-child(3) {
-  width: 100%;
-  transform: translateY(-6.5px) rotate(-45deg);
-}
-
-.hdr__drawer {
-  display: none;
-  flex-direction: column;
-  padding: 0.5rem var(--gutter) 1.25rem;
-  background: rgba(6, 9, 12, 0.96);
-  border-bottom: 1px solid var(--line);
-  backdrop-filter: blur(14px);
-}
-
-.hdr__drawer-link {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.85rem 0;
-  font-size: 1rem;
-  color: var(--steel);
-  border-bottom: 1px solid var(--line);
-}
-
-.hdr__drawer-link:last-child {
-  border-bottom: 0;
-}
-
-.hdr__drawer-link span {
-  font-size: 0.7rem;
-  color: var(--energy);
-  padding-top: 0.35rem;
-}
-
-@media (max-width: 1040px) {
-  .hdr__nav {
+.contact:hover { background: white; color: var(--ink-900); }
+.menu { display: none; }
+@media (max-width: 970px) {
+  .menu { display: flex; justify-content: center; padding: .6rem 0 .6rem .35rem; }
+  .contact { margin-left: auto; gap: .7rem; font-size: .82rem; padding: .4rem .85rem; }
+  .contact svg { width: 12px; }
+  nav {
     display: none;
+    position: absolute;
+    inset: var(--header-h) 0 auto;
+    background: var(--ink-800);
+    padding: 1rem var(--gutter) 2rem;
+    max-height: calc(100dvh - var(--header-h));
+    overflow-y: auto;
   }
-
-  .hdr__toggle {
-    display: block;
-  }
-
-  .hdr__drawer {
-    display: flex;
-  }
+  nav.open { display: block; }
+  .item { height: auto; flex-wrap: wrap; justify-content: space-between; padding: .2rem 0; }
+  .expand { padding: 1rem; }
+  .product-list { position: static; width: 100%; box-shadow: none; border: 0; padding: 0; }
 }
-
-@media (max-width: 480px) {
-  .hdr__sub {
-    display: none;
-  }
+@media (max-width: 390px) {
+  .header-inner { gap: .7rem; }
+  .brand { font-size: 1.06rem; gap: .42rem; }
 }
 </style>

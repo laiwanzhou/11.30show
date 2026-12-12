@@ -1,539 +1,226 @@
 <script setup>
-/**
- * 首屏。
- *
- * 左侧是主张与两条入口，右侧就是张老师的那段影像本身——
- * 它不是背景，是这一屏的主图，因此给它边框、角标和播放控件。
- */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import SensorObject from './SensorObject.vue'
+import EnergyField from './EnergyField.vue'
 import { site } from '../data/projects'
 
-const emit = defineEmits(['navigate'])
+const story = ref(null)
+const interview = ref(null)
+const video = ref(null)
+const started = ref(false)
+const error = ref(false)
+let frame = 0
+let videoObserver
 
-const videoRef = ref(null)
-const muted = ref(true)
-const playing = ref(false)
-
-const showVideo = ref(false)
-
-function toggleSound() {
-  const v = videoRef.value
-  if (!v) return
-  muted.value = !muted.value
-  v.muted = muted.value
+// 仅根据真实滚动位置移动同一个模型，滚轮、键盘和触摸都交给浏览器。
+function positionModel() {
+  frame = 0
+  const top = story.value.getBoundingClientRect().top
+  const distance = interview.value.offsetTop
+  const fraction = Math.min(1, Math.max(0, (-top / distance - .16) / .65))
+  const progress = fraction * fraction * (3 - 2 * fraction)
+  story.value.style.setProperty('--progress', progress)
 }
 
-function playWithSound() {
-  const v = videoRef.value
-  if (!v) return
-  muted.value = false
-  v.muted = false
-  v.play().catch(() => {})
+function scheduleModel() {
+  if (!frame) frame = requestAnimationFrame(positionModel)
 }
 
-function openVideo() {
-  showVideo.value = true
-}
-
-function closeVideo() {
-  showVideo.value = false
-}
-
-function onKeydown(e) {
-  if (e.key === 'Escape' && showVideo.value) closeVideo()
+async function play() {
+  error.value = false
+  const player = video.value
+  try {
+    await player.play()
+    player.focus({ preventScroll: true })
+  } catch (reason) {
+    if (reason.name !== 'AbortError') error.value = true
+  }
 }
 
 onMounted(() => {
-  const v = videoRef.value
-  if (v) {
-    v.muted = true
-    v.play().catch(() => { playing.value = false })
-    v.addEventListener('playing', () => (playing.value = true))
-    v.addEventListener('pause', () => (playing.value = false))
-  }
-  window.addEventListener('keydown', onKeydown)
+  positionModel()
+  window.addEventListener('scroll', scheduleModel, { passive: true })
+  window.addEventListener('resize', scheduleModel)
+  videoObserver = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting && !document.fullscreenElement) video.value?.pause()
+  })
+  videoObserver.observe(video.value)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKeydown)
+  cancelAnimationFrame(frame)
+  videoObserver?.disconnect()
+  window.removeEventListener('scroll', scheduleModel)
+  window.removeEventListener('resize', scheduleModel)
 })
 </script>
 
 <template>
-  <section id="cover" class="cover">
-
-
-    <div class="cover__inner">
-      <!-- 左：主张 -->
-      <div class="cover__copy">
-        <div id="object-dock" aria-hidden="true"><SensorObject /></div>
-        <p class="cover__kicker">{{ site.institute }}</p>
-
-        <h1 class="cover__title">
-          <span
-            v-for="(line, i) in site.principleLines"
-            :key="line"
-            class="cover__line"
-            :class="{ 'is-quiet': i === 1 }"
-          >{{ line }}</span>
-        </h1>
-
-        <p class="cover__latin">{{ site.principleLatin }}</p>
-
-        <p class="cover__lede">{{ site.statement }}</p>
-
-        <div class="cover__actions">
-          <button class="cover__cta" type="button" @click="emit('navigate', 'platforms')">
-            四条产品线
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h13M13 6l6 6-6 6" />
-            </svg>
-          </button>
-          <a class="cover__ghost" href="#about" @click.prevent="emit('navigate', 'about')">
-            关于课题组
-          </a>
-        </div>
-      </div>
-
-      <!-- 右：张老师的影像作为主图 -->
-      <figure class="cover__figure">
-        <div class="cover__frame">
-          <img class="cover__poster" :src="site.video.poster" alt="" />
-          <video
-            ref="videoRef"
-            class="cover__video"
-            :class="{ 'is-ready': playing }"
-            :poster="site.video.poster"
-            muted
-            :muted="muted"
-            autoplay
-            loop
-            playsinline
-            preload="metadata"
-            aria-label="张岩教授介绍自供能无线键盘"
-          >
-            <source :src="site.video.src" type="video/mp4" />
-          </video>
-
-          <span class="cover__corner cover__corner--tl" aria-hidden="true" />
-          <span class="cover__corner cover__corner--tr" aria-hidden="true" />
-          <span class="cover__corner cover__corner--bl" aria-hidden="true" />
-          <span class="cover__corner cover__corner--br" aria-hidden="true" />
-
-          <div class="cover__controls">
-            <button class="cover__pill" type="button" @click="toggleSound">
-              {{ muted ? '开启声音' : '静音' }}
-            </button>
-            <button class="cover__pill" type="button" @click="openVideo">
-              全屏观看
-            </button>
-          </div>
-
-          <button
-            v-if="!playing"
-            class="cover__resume"
-            type="button"
-            @click="playWithSound"
-          >
-            播放专访
-          </button>
-        </div>
-
-        <figcaption class="cover__caption">
-          <span class="cover__caption-title">{{ site.video.title }}</span>
-          <span class="cover__caption-meta">{{ site.video.source }}</span>
-        </figcaption>
-      </figure>
+  <div ref="story" class="story">
+    <div class="stage">
+      <div class="atmosphere"></div>
+      <EnergyField />
+      <SensorObject class="device" />
     </div>
 
-    <Teleport to="body">
-      <div
-        v-if="showVideo"
-        class="lightbox"
-        role="dialog"
-        aria-modal="true"
-        aria-label="专访视频"
-        @click.self="closeVideo"
-      >
-        <div class="lightbox__panel">
-          <div class="lightbox__head">
-            <p class="lightbox__title">{{ site.video.title }}</p>
-            <button class="lightbox__close" type="button" @click="closeVideo">关闭</button>
-          </div>
-          <video
-            class="lightbox__video"
-            :src="site.video.src"
-            :poster="site.video.poster"
-            controls
-            autoplay
-            playsinline
-          />
-          <p class="lightbox__caption">{{ site.video.caption }}</p>
-        </div>
+    <section id="cover" class="hero">
+      <div class="copy">
+        <p class="section-label">自供能人机接口</p>
+        <h1>{{ site.principleLines[0] }}<br/><span>{{ site.principleLines[1] }}</span></h1>
+        <p class="institute">{{ site.institute }}</p>
+        <a class="primary" href="#interview">课题组专访
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M3 12h17m-7-7 7 7-7 7"/>
+          </svg>
+        </a>
       </div>
-    </Teleport>
-  </section>
+      <a class="model-link" href="#interview" aria-label="进入课题组专访"></a>
+    </section>
+
+    <section id="interview" ref="interview" class="interview">
+      <div class="film">
+        <p class="section-label">{{ site.video.title }}</p>
+        <h2>自供能无线键盘</h2>
+        <div class="screen">
+          <video ref="video" :src="site.video.src" :poster="site.video.poster"
+            :controls="started" playsinline preload="none" :tabindex="started ? 0 : -1"
+            :aria-label="site.video.caption" @play="started = true" @ended="started = false" />
+          <button v-if="!started" type="button" aria-label="播放张岩教授专访" @click="play">
+            <svg viewBox="0 0 36 36" width="36" height="36" fill="currentColor" aria-hidden="true"><path d="M11 6 30 18 11 30Z"/></svg>
+          </button>
+        </div>
+        <p v-if="error" role="alert">视频暂时无法播放，请重试。</p>
+        <p class="source">{{ site.video.source }}</p>
+      </div>
+    </section>
+  </div>
 </template>
 
 <style scoped>
-.cover {
+.story {
+  --progress: 0;
   position: relative;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
-  padding-top: calc(var(--header-h) + 2rem);
-  background: radial-gradient(ellipse 80% 60% at 72% 34%, #101d25 0%, var(--ink-900) 68%);
-}
-
-.cover__inner {
-  position: relative;
-  z-index: 4;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
-  align-items: center;
-  gap: clamp(2rem, 5vw, 4.5rem);
-  width: 100%;
-  max-width: var(--measure);
-  margin-inline: auto;
-  padding: clamp(1.5rem, 4vh, 3rem) var(--gutter);
+  grid-template-columns: minmax(0, 1fr);
+  background: #030912;
+  isolation: isolate;
 }
-
-/* 左栏：标题按行断开，"分离"两字落在第二行，形成呼吸 */
-.cover__title {
-  font-family: var(--font-display);
-  font-size: var(--step-5);
-  font-weight: 700;
-  line-height: 0.96;
-  letter-spacing: 0.04em;
-  margin-bottom: 1rem;
+.stage {
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+  height: 100svh;
+  position: sticky;
+  top: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
-
-.cover__line {
-  display: block;
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 48% 60% at calc(73% - 47% * var(--progress)) 49%, #144570 0%, #092443 42%, transparent 93%),
+    radial-gradient(ellipse 100% 85% at 60% 115%, #082543, transparent 75%),
+    linear-gradient(124deg, #03070f, #05101f 70%, #061c32);
 }
-
-.cover__line.is-quiet {
-  color: var(--bone);
-  opacity: 0.55;
-  margin-left: 0.08em;
+.device {
+  position: absolute;
+  width: min(61vw, 107svh);
+  aspect-ratio: 1;
+  left: calc(71% - 46% * var(--progress));
+  top: 51%;
+  transform: translate(-50%, -50%) scale(calc(1 - .27 * var(--progress)));
 }
-
-.cover__kicker {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  color: var(--steel-dim);
-  margin-bottom: clamp(1.25rem, 3vh, 2rem);
-  padding-left: 0.9rem;
-  border-left: 2px solid var(--energy);
-  line-height: 1.6;
-}
-
-.cover__latin {
-  font-family: var(--font-mono);
-  font-size: clamp(0.68rem, 1vw, 0.78rem);
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--energy);
-  margin-bottom: clamp(1.5rem, 4vh, 2.5rem);
-}
-
-.cover__lede {
-  max-width: 38ch;
-  font-size: clamp(0.975rem, 1.35vw, 1.075rem);
-  line-height: 1.9;
-  color: #b9b6ad;
-}
-
-.cover__actions {
+.hero, .interview {
+  min-height: 100svh;
+  position: relative;
+  overflow: clip;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem 1.75rem;
-  margin-top: clamp(1.75rem, 4vh, 2.75rem);
+  padding: calc(var(--header-h) + 1.8rem) 8.5vw 4rem;
 }
-
-.cover__cta {
+.hero { grid-area: 1 / 1; }
+.copy { position: relative; }
+.section-label { font-size: clamp(.95rem,1.25vw,1.25rem); font-weight: 500; letter-spacing: .18em; margin-bottom: 1.65rem; }
+h1 { font-size: var(--step-5); line-height: 1.11; font-weight: 700; letter-spacing: -.01em; }
+h1 span {
+  background: linear-gradient(105deg,#e7fcff, #70d8fc 90%);
+  background-clip: text;
+  color: transparent;
+}
+.institute { font-size: clamp(.96rem,1.25vw,1.25rem); margin-top: 1.9rem; color: var(--steel); letter-spacing: .045em; }
+.primary {
+  margin-top: clamp(2rem, 4.8vh, 3.5rem);
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.9rem 1.7rem;
-  font-size: 0.925rem;
+  gap: 1.7rem;
+  font-size: 1rem;
   font-weight: 600;
-  color: var(--ink-900);
   background: var(--energy);
-  transition: background-color 220ms var(--ease), transform 220ms var(--ease);
-}
-
-.cover__cta:hover {
-  background: #ffb65a;
-  transform: translateY(-1px);
-}
-
-.cover__cta svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  transition: transform 260ms var(--ease);
-}
-
-.cover__cta:hover svg {
-  transform: translateX(4px);
-}
-
-.cover__ghost {
-  font-size: 0.925rem;
-  color: var(--bone);
-  padding-bottom: 0.3rem;
-  border-bottom: 1px solid var(--line-strong);
-  transition: border-color 220ms var(--ease);
-}
-
-.cover__ghost:hover {
-  border-bottom-color: var(--energy);
-}
-
-/* 右侧视频主图 */
-.cover__figure {
-  margin: 0;
-  min-width: 0;
-}
-
-.cover__frame {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  background: #05080a;
-  border: 1px solid var(--line-strong);
-  overflow: hidden;
-}
-
-.cover__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cover__video {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 58% 46%;
-  filter: saturate(0.78) contrast(1.05);
-  opacity: 0;
-  transition: opacity 1200ms var(--ease);
-}
-
-.cover__video.is-ready {
-  opacity: 1;
-}
-
-/* 四角标记：仪器取景框的语汇 */
-.cover__corner {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: var(--energy);
-  border-style: solid;
-  border-width: 0;
-  opacity: 0.85;
-}
-
-.cover__corner--tl {
-  top: 10px;
-  left: 10px;
-  border-top-width: 1px;
-  border-left-width: 1px;
-}
-
-.cover__corner--tr {
-  top: 10px;
-  right: 10px;
-  border-top-width: 1px;
-  border-right-width: 1px;
-}
-
-.cover__corner--bl {
-  bottom: 10px;
-  left: 10px;
-  border-bottom-width: 1px;
-  border-left-width: 1px;
-}
-
-.cover__corner--br {
-  bottom: 10px;
-  right: 10px;
-  border-bottom-width: 1px;
-  border-right-width: 1px;
-}
-
-.cover__controls {
-  position: absolute;
-  right: 0.85rem;
-  bottom: 0.85rem;
-  display: flex;
-  gap: 0.4rem;
-}
-
-.cover__pill {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
-  color: var(--bone);
-  padding: 0.35rem 0.65rem;
-  background: rgba(6, 9, 12, 0.72);
-  border: 1px solid var(--line-strong);
-  backdrop-filter: blur(6px);
-  transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
-}
-
-.cover__pill:hover {
-  background: rgba(6, 9, 12, 0.92);
-  border-color: var(--energy);
-}
-
-.cover__resume {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 0.7rem 1.4rem;
-  font-size: 0.85rem;
-  font-weight: 600;
   color: var(--ink-900);
-  background: var(--bone);
+  padding: .85rem 1.65rem;
+  border-radius: 3rem;
+  transition: background var(--fast) var(--ease);
 }
-
-.cover__caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.35rem 1rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--line);
-  margin-top: 0.85rem;
-}
-
-.cover__caption-title {
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.cover__caption-meta {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
-  color: var(--steel-dim);
-}
-
-/* 底栏 */
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: var(--gutter);
-  background: rgba(3, 5, 7, 0.93);
-  backdrop-filter: blur(10px);
-  animation: fade-in 220ms var(--ease);
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
+.primary:hover { background: #acf2ff; }
+.primary svg { transition: transform var(--medium) var(--ease); }
+.primary:hover svg { transform: translateX(4px); }
+.model-link { position: absolute; right: 5%; top: 18%; width: 45%; height: 66%; border-radius: 40%; }
+.interview { grid-area: 2 / 1; justify-content: flex-end; padding-inline: 6.25vw; scroll-margin-top: calc(-1 * var(--header-h)); }
+.film { width: 55%; max-width: 920px; }
+.film .section-label { margin-bottom: 1rem; }
+h2 { font-size: var(--step-4); margin-bottom: 2rem; }
+.screen { position: relative; overflow: hidden; border-radius: .75rem; background: var(--ink-800); }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.screen button { position: absolute; inset: 0; background: #0209142e; display: grid; place-items: center; }
+.screen button svg { box-sizing: content-box; padding: 1rem; color: white; border: 1px solid #ffffffbf; background: #03162d70; border-radius: 50%; backdrop-filter: blur(10px); transition: transform var(--medium) var(--ease); }
+.screen button:hover svg { transform: scale(1.1); }
+.screen button:focus-visible { outline-offset: -4px; }
+.source { margin-top: 1rem; color: var(--steel-dim); font-size: .88rem; }
+@media (min-width: 621px) and (aspect-ratio > 1/1) and (prefers-reduced-motion: no-preference) {
+  .copy {
+    transform: translateX(calc(-46vw * var(--progress)));
+    opacity: calc(1 - var(--progress) * 1.45);
+  }
+  .film {
+    transform: translateX(calc(54vw * (1 - var(--progress))));
+    opacity: calc(1.65 * var(--progress));
   }
 }
-
-.lightbox__panel {
-  width: min(960px, 100%);
+@media (min-width: 621px) and (max-height: 560px) and (orientation: landscape) {
+  .hero, .interview { padding: calc(var(--header-h) + .75rem) 6vw 1rem; }
+  .stage { height: max(100svh, 360px); }
+  .device { top: 56%; width: min(53vw, 95svh); }
+  h1 { font-size: clamp(2.6rem, 13svh, 4rem); }
+  h2 { font-size: 1.7rem; margin-bottom: 1rem; }
+  .section-label, .film .section-label { margin-bottom: .6rem; font-size: .85rem; }
+  .primary { margin-top: 1rem; font-size: .85rem; padding: .5rem 1rem; }
+  .institute { margin-top: .8rem; font-size: .8rem; }
 }
-
-.lightbox__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.9rem;
+@media (max-width: 620px), (max-aspect-ratio: 1/1) {
+  .hero { display: block; padding: calc(var(--header-h) + 6svh) var(--gutter) 0; min-height: max(100svh, 680px); }
+  .stage { height: max(100svh, 680px); position: relative; }
+  .device { width: min(105vw, 62svh); left: 51%; top: 73%; transform: translate(-50%, -50%); }
+  .model-link { top: 52%; width: 90%; height: 46%; }
+  .atmosphere { background: radial-gradient(ellipse 95% 53% at 52% 72%, #123f65, #030912 90%); }
+  h1 { font-size: clamp(3.1rem, 8svh, 5rem); }
+  .institute { margin-top: 1rem; font-size: .9rem; }
+  .section-label { font-size: .9rem; margin-bottom: 1rem; }
+  .primary { margin-top: 1.35rem; padding: .65rem 1.25rem; gap: 1rem; font-size: .9rem; }
+  .interview { padding: 4rem var(--gutter); min-height: auto; scroll-margin-top: 0; }
+  .film { width: 100%; max-width: none; }
+  h2 { font-size: var(--step-3); margin-bottom: 1.45rem; }
 }
-
-.lightbox__title {
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  font-weight: 600;
+@media (prefers-reduced-motion: reduce) {
+  .stage { position: relative; }
+  .device { left: 71%; transform: translate(-50%, -50%); }
+  .interview { justify-content: center; }
+  .film { width: min(100%, 820px); }
 }
-
-.lightbox__close {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  color: var(--steel);
-  border: 1px solid var(--line);
-  padding: 0.4rem 0.8rem;
+@media (max-width: 620px) and (max-height: 730px) {
+  .hero { padding-top: calc(var(--header-h) + 3svh); }
+  .device { width: min(98vw, 56svh); top: 74%; }
 }
-
-.lightbox__close:hover {
-  color: var(--bone);
-  border-color: var(--line-strong);
+@media (prefers-reduced-motion: reduce) and (max-width: 620px), (prefers-reduced-motion: reduce) and (max-aspect-ratio: 1/1) {
+  .device { left: 51%; }
 }
-
-.lightbox__video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #000;
-  border: 1px solid var(--line);
-}
-
-.lightbox__caption {
-  margin-top: 0.9rem;
-  font-size: 0.875rem;
-  line-height: 1.75;
-  color: var(--steel);
-  max-width: 72ch;
-}
-
-@media (max-width: 980px) {
-  .cover__inner {
-    grid-template-columns: 1fr;
-    gap: 2.25rem;
-  }
-
-  .cover__figure {
-    order: 2;
-  }
-
-  .cover__copy {
-    order: 1;
-  }
-
-
-}
-
-@media (max-width: 640px) {
-  .cover__signal {
-    display: none;
-  }
-
-  .cover__frame {
-    aspect-ratio: 4 / 3;
-  }
-}
-.cover {
-  background: linear-gradient(115deg, #050c20, #102144 66%, #13355a);
-}
-.cover__line.is-quiet { color: #71ddff; opacity: 1; margin-left: 0; }
-.cover__inner { max-width: 1560px; }
-.cover__kicker, .cover__lede { color: #d6e2da; }
-.cover__cta { border-radius: 2rem; }
-.cover__corner, .cover__signal { display: none; }
-@media (min-width: 981px) {
-  .cover__inner { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 3vw; padding-right: 0; }
-  .cover__frame { border: 0; aspect-ratio: 1.55; }
-  .cover__caption { padding-right: var(--gutter); }
-}
-#object-dock { width: 76px; height: 64px; margin-bottom: .5rem; }
-.page[inert] #object-dock { opacity: 0; }
 </style>
-
