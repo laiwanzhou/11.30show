@@ -328,9 +328,10 @@ export const navItems = [
   { id: 'about', label: '关于我们' }
 ]
 
-// 按当前示例论文的年份排版，正式里程碑待课题组提供。
+// 时间轴的年份、名称均为静态示例，productId 仅用于引用插图和产品入口。
 export const milestones = [
-  { year: '2022', ids: ['keyboard'] },
-  { year: '2023', ids: ['array', 'stack'] },
-  { year: '2024', ids: ['power'] }
+  { year: '2020', name: '产品一', productId: 'keyboard' },
+  { year: '2022', name: '产品二', productId: 'array' },
+  { year: '2024', name: '产品三', productId: 'stack' },
+  { year: '2026', name: '产品四', productId: 'power' }
 ]
